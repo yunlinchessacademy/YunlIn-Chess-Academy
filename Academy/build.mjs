@@ -1,3 +1,4 @@
+import './tests/manage.mjs'
 import './tests/check.mjs'
 import fs from 'node:fs'
 const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:key}=process.env

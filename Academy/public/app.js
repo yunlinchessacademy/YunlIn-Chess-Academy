@@ -92,7 +92,7 @@ function normal(d){
  if(Array.isArray(d.pages))return d
  return {theme:d.theme,blocks:[],pages:[pageModel('home','首頁','Home',d.blocks)]}
 }
-const allowed=(x,member=false,now=Date.now())=>(x.audience==='public'||(member&&x.audience==='members'))&&(!x.start||Date.parse(x.start)<=now)&&(!x.end||Date.parse(x.end)>now)
+const allowed=(x,member=false,now=Date.now())=>(x.audience==='public'||(member&&['members','active'].includes(x.audience)))&&(!x.start||Date.parse(x.start)<=now)&&(!x.end||Date.parse(x.end)>now)
 const visible=(d,member=false)=>({...d,pages:d.pages.filter(p=>allowed(p,member)).map(p=>({...p,blocks:p.blocks.filter(b=>allowed(b,member))}))})
 const num=(n,a,b,f)=>Number.isFinite(+n)&&n!==''?Math.min(b,Math.max(a,+n)):f
 const asset=k=>window.demoAssets?.[k]||k
@@ -133,12 +133,12 @@ if(!dlg.open)dlg.showModal()}
 function feedback(msg){modal(t('通知','Notice'),'<p>'+e(msg)+'</p>'+button(t('返回登入','Return to sign in'),'account()'))}
 function account(mode='login'){
 if(getSession()){
-modal(t('我的帳戶','My account'),'<p>'+e(getSession().email)+'</p><div class=actions>'+button(t('收件匣','Inbox'),'inbox()','')+(role==='admin'?button('Send message','sendMail()')+'<a href="coach.html">Coach dashboard</a>':'')+(staff()?button('Admin panel','dlg.close();editor()'):'')+button(t('登出','Sign out'),'signout()','dark')+'</div>');return}
+modal(t('我的帳戶','My account'),'<p>'+e(getSession().email)+'</p><div class=actions>'+button(t('家庭專區','My family'),'myFamily()','')+button(t('收件匣','Inbox'),'inbox()','')+(role==='admin'?button('Send message','sendMail()')+'<a href="coach.html">Manage academy</a>':'')+(staff()?button('Admin panel','dlg.close();editor()'):'')+button(t('登出','Sign out'),'signout()','dark')+'</div>');return}
 let forgot=mode==='forgot',signup=mode==='signup',title=forgot?t('忘記密碼','Forgot password'):signup?t('建立帳戶','Create account'):t('會員登入','Sign in')
 modal(title,'<label>'+t('電子郵件','Email')+'<input name=email type=email required autocomplete=email></label>'+(forgot?'<p>'+t('我們會將重設連結寄到您的信箱。','We’ll email a password reset link.')+'</p>':'<label>'+t('密碼','Password')+(signup?' (12+)':'')+'<input name=password type=password '+(signup?'minlength=12 autocomplete=new-password':'autocomplete=current-password')+' required></label>')+'<div class=actions>'+(mode==='login'?button(t('忘記密碼？','Forgot password?'),"account('forgot')")+button(t('註冊','Register'),"account('signup')"):button(t('返回登入','Back to sign in'),"account()"))+'</div>',forgot?t('寄送連結','Send reset link'):title,async f=>{
 if(forgot){await auth('recover',{email:f.email});feedback(t('如果帳戶存在，請查收電子郵件與垃圾郵件。','If the account exists, check your email and spam folder.'));return}
 let a=await auth(signup?'signup':'token?grant_type=password',f)
-if(a.access_token){remember(a);location.replace('/')}else feedback(t('請先點選電子郵件中的確認連結，再登入。','Confirm the email link, then sign in.'))})}
+if(a.access_token){remember(a);location.replace(await rpc('role')==='admin'?'/coach.html':'/')}else feedback(t('請先點選電子郵件中的確認連結，再登入。','Confirm the email link, then sign in.'))})}
 async function inbox(mark=null){try{let a=await rpc('inbox',{mark});modal(t('收件匣','Inbox'),a.length?a.map(m=>'<article><strong>'+e(m.subject)+'</strong><br><small>'+e(new Date(m.sent).toLocaleString())+'</small><p>'+e(m.body)+'</p>'+(m.opened?'':button(t('標為已讀','Mark read'),'inbox('+Number(m.id)+')'))+'</article>').join(''):'<p>'+t('目前沒有訊息。','No messages yet.')+'</p>')}catch(err){alert(err.message)}}
 function sendMail(){modal('New website message','<label>Confirmed member email<input type=email name=address required></label><label>Subject<input name=title maxlength=160 required></label><label>Message<textarea name=message rows=6 maxlength=5000 required></textarea></label><small>Delivered inside this website only.</small>','Send to inbox',async f=>{if(!confirm('Send to '+f.address+'?'))return;await rpc('send',f);modal('Delivered','<p>Message saved to the member inbox.</p>')})}
 function reset(hash,token){
@@ -153,7 +153,7 @@ if(['access_token','reset','error','error_description'].some(k=>h.has(k))){
 history.replaceState(null,'',location.pathname);sessionStorage.removeItem('yca')
 if(h.get('reset')||(h.get('type')==='recovery'&&h.get('access_token')))reset(h.get('reset'),h.get('access_token'))
 else feedback(h.has('error')||h.has('error_description')?t('連結失效，請重新申請。','Link expired. Request a fresh link.'):t('電子郵件已確認，請登入。','Email confirmed. Please sign in.'))}
-await loadSite()}
+await loadSite();if(location.hash==='#edit-site'&&staff())await editor()}
 
 let pi=0,tab='Pages',device='Desktop',view='Draft',publishing=false,toastTimer
 const demo=!!window.demoAssets
@@ -162,8 +162,8 @@ function toolbar(){
 let status=demo?'Offline preview':role==='admin'?'Administrator':'Website designer'
 let title=editing?'Admin panel':status
 return '<div class="staffbar row"><b><img class=mark alt="" src="'+asset('logo.webp')+'">'+title+' <small id="status">'+(editing?(dirty?'Unsaved changes':status):'')+'</small></b><div class=actions>'+
-(editing?button('View website','exitEditor()','')+button('Save draft',"commit('save')",'')+button(demo?'Publish locally':'Publish website',"commit('publish')",''):button('Admin panel','editor()',''))+
-(!demo&&role==='admin'?'<a href="coach.html">Coaching</a>':'')+(demo?'':button('My account','account()',''))+'</div></div>'}
+(editing?button('View website','exitEditor()','')+button('Save draft',"commit('save')",'')+button(demo?'Publish locally':'Publish website',"commit('publish')",''):button('Website editor','editor()',''))+
+(!demo&&role==='admin'?'<a href="coach.html">Manage academy</a>':'')+(demo?'':button('My account','account()',''))+'</div></div>'}
 function flash(msg){notice(msg);clearTimeout(toastTimer);toastTimer=setTimeout(()=>notice(''),3700)}
 async function editor(){
  if(!staff()||editing)return
@@ -237,7 +237,7 @@ function field(s,k,label,type='text',choices=[]){
  let attr=' onfocus="delete this.dataset.touched" oninput="if(!this.dataset.touched){snapshot();this.dataset.touched=1}update(\''+s+'\',\''+k+'\',this.value)"'
  return '<label>'+e(label)+(choices.length?'<select'+attr+'>'+choices.map(x=>'<option '+(val===x?'selected':'')+'>'+e(x)+'</option>').join('')+'</select>':type==='area'?'<textarea rows=4'+attr+'>'+e(val)+'</textarea>':'<input type="'+type+'" value="'+e(val)+'"'+attr+'>')+'</label>'}
 const pick=(s,k,label,choices)=>field(s,k,label,'text',choices)
-function dates(s){return pick(s,'audience','Audience',['public','members','hidden'])+field(s,'start','From · Taiwan time','datetime-local')+field(s,'end','Until · Taiwan time','datetime-local')}
+function dates(s){return pick(s,'audience','Audience',['public','members','active','hidden'])+field(s,'start','From · Taiwan time','datetime-local')+field(s,'end','Until · Taiwan time','datetime-local')}
 async function upload(el,s,key){
  let f=el.files[0],dest=obj(s);if(!f)return
  if(f.size>8000000||!['image/jpeg','image/webp','image/png'].includes(f.type))return alert('Choose PNG, JPEG or WebP under 8 MB.')
@@ -280,5 +280,17 @@ function drawEditor(reset=true){
  $('.rail').scrollTop=top;preview()
 }
 window.addEventListener('beforeunload',ev=>{if(dirty){ev.preventDefault();ev.returnValue=true}})
+async function myFamily(){
+ try{
+ const a=await rpc('family')
+ const price=x=>'NT$'+Number(x).toLocaleString('en-US')
+ let html=a.map(s=>'<section class=family5><h2>'+e(s.name)+' · '+e(s.level)+'</h2><b>'+e(s.left)+t(' 堂剩餘',' classes left')+' · '+t('應付 ','Due ')+price(Math.max(0,s.due))+'</b><p>'+(s.active?t('可使用課程','Active'):t('僅可查看紀錄','History only'))+(s.until?' · '+t('有效日期 ','Valid through ')+e(s.until):'')+'</p>'+
+ '<h3>'+t('課程與進度','Lessons & progress')+'</h3>'+(s.lessons||[]).map(l=>'<details><summary>'+e(l.date)+' · '+e(l.title)+'</summary><p>'+e(l.status||'')+'</p>'+(l.skills||[]).map((k,i)=>'<div>'+e(k)+' · '+(l.scores?.[i]>=0?e(l.scores[i])+'/4':'—')+'</div>').join('')+'<p>'+e(l.feedback)+'</p><p>'+e(l.task)+'</p></details>').join('')+
+ '<h3>'+t('繳費紀錄','Payment history')+'</h3>'+(s.payments||[]).map(p=>'<p>'+e(p.date)+' · '+price(p.amount)+' · +'+e(p.count)+t(' 堂',' classes')+'<br><small>'+e(p.id)+'</small></p>').join('')+
+ '<h3>'+t('證書','Diplomas')+'</h3>'+(s.awards||[]).map(p=>'<div class=dip5><b>'+e(p.school)+'</b><h3>'+e(s.name)+'</h3>'+e(p.chapter)+'<br>'+e(p.coach)+' · '+e(p.date)+'<br>'+e(p.id)+'</div>').join('')+'</section>').join('')
+ modal(t('家庭專區','My family'),a.length?html+button(t('列印紀錄','Print family report'),'print()',''):t('請聯絡教練連結帳號。','No visible records. Ask the coach to verify your family link.'))
+ }catch(err){alert(err.message)}
+}
+
 boot()
 

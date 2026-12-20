@@ -16,3 +16,6 @@ body.admin{background:#f0f1ee;color:#202523;--accent:#ffce46;--round:9px}.admin 
 .website .goods h2,.website .goods strong{font:700 24px/1.2 var(--title);margin:0}
 .website .goods p{margin:0 0 8px;font-size:16px;color:#4b574e}
 .goods strong{margin-top:auto!important}.goods .empty{text-align:center;background:#eee;padding:11px;border-radius:var(--round)}
+
+.family5{width:100%;padding:18px 0;border-top:2px solid #f2bd32;overflow-wrap:anywhere}.family5 summary{padding:10px 0;cursor:pointer}.dip5{text-align:center;border:3px double #bf9a3d;padding:15px;break-inside:avoid}
+@media print{body:has(.family5)>:not(dialog),dialog:has(.family5) button{display:none!important}dialog:has(.family5){position:static;display:block;width:100%;max-height:none;overflow:visible}dialog::backdrop{background:white}}

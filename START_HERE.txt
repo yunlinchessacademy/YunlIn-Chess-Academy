@@ -1,0 +1,22 @@
+YUNLIN CHESS ACADEMY · UPDATE FROM VERSION 4
+
+Try Yunlin_Practice_5.html locally. Reload to reset. Never put real names here.
+Read Yunlin_Upgrade_5.pdf before updating. Keep your current projects and logins.
+
+1. Back up V4 and pause staff edits.
+2. Open Update_5.html on your computer. In the existing Academy Supabase SQL Editor,
+   run A (temporary rehearsal), B (install once), then C (verify) as separate queries.
+   Stop on any error. Database contains identical plain-text scripts for reference.
+3. On your existing GitHub repository main page beside Learning_hub, upload ONLY
+   the new Academy folder. Keep the folder name. Do not put Academy inside Academy.
+4. Wait for Vercel Ready and test as described on page 4. Keep your V4 backup.
+
+B disables the old coaching screen. The first V5 save copies coaching data into V5.
+Keep any private backup files outside GitHub. No live changes have been made for you.
+
+Developer tests from the Academy folder
+node tests/manage.mjs
+node tests/check.mjs
+node tests/preview.mjs
+node tests/setup.mjs
+The last two use the original offline helper and practice files from the ZIP.
