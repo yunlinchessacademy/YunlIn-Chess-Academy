@@ -1,0 +1,21 @@
+YUNLIN CHESS ACADEMY   /   VERSION 4 WITH SHOP
+
+1. Extract the entire ZIP on your computer.
+2. Open Yunlin_Setup_4.pdf. New installation? Start on page 1.
+   Existing V2, V3 or Shop website? Go to page 11. Do not run new database setup again.
+3. Open Copy_Setup.html in your browser. Choose the matching installation type.
+   This helper works offline. It does not log in or make any database changes.
+4. Only upload the contents of Academy to the Academy GitHub repository.
+   Do not change your Learning Hub project.
+5. Before launch, complete the live tests on page 3 of Yunlin_Audit_4.pdf.
+   Use invented student names until your database and email tests pass.
+
+Yunlin_Shop_Preview.html is a local demonstration. Its edits do not transfer online.
+The main script is Academy/public/app.js. Keep all the other website files with it.
+No payment processing or automatic delivery is included.
+
+Optional developer checks from the extracted Academy folder
+node tests/check.mjs
+node tests/preview.mjs
+node tests/setup.mjs
+The last two read HTML files from the parent folder. Only the first runs during a build.
