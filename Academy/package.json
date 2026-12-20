@@ -1,1 +1,1 @@
-{"name":"yunlin-academy","private":true,"scripts":{"build":"node build.mjs","test":"node tests/check.mjs"}}
+{"name":"yunlin-academy","private":true,"scripts":{"build":"node build.mjs","test":"node tests/check.mjs && node tests/manage.mjs && node tests/v6.mjs"}}

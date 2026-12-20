@@ -25,3 +25,16 @@ async function access(){
 async function rpc(name,params={}){return request('/rest/v1/rpc/yca_'+name,params,await access())}
 async function signout(){try{let t=await access();if(t)await auth('logout?scope=local',null,t)}catch{}finally{sessionStorage.removeItem('yca');location.replace('/')}}
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+async function logout6(){
+ if(!confirm('End all sessions for your account? Existing access tokens may last until expiry.'))return
+ try{await auth('logout?scope=global',null,await access());sessionStorage.removeItem('yca');location.replace('/')}catch(e){alert(e.message)}
+}
+if(typeof document!=='undefined'&&document.addEventListener&&typeof location!=='undefined'&&getSession()){
+ let last=Date.now(),limit=900000
+ function active6(){
+ if(Date.now()-last>=limit){sessionStorage.removeItem('yca');document.body.replaceChildren();location.replace('/');return}
+ last=Date.now()
+ }
+ for(let event of ['pointerdown','keydown','touchstart','focus'])window.addEventListener(event,active6,true)
+ setInterval(()=>{if(Date.now()-last>=limit)active6()},5000)
+}

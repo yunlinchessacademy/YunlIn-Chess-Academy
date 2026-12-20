@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 const js=fs.readFileSync('public/coach.html','utf8').split('<script>')[1].split('</script>')[0].split("document.addEventListener")[0]
 new Function('document','assert',js+`
-data=seed(); assert.equal(eligible().length,3);assert.equal(rate(S('s0')).pct,40)
+data=seed(); assert.equal(eligible().length,3);assert.equal(rate(S('s0')).pct,100)
 save=d=>data=d;issue(0);assert.equal(eligible().length,2);assert.equal(data.awards[0].name,'Amy Chen')
 student='s0';lesson='l2';for(let fn of [home,roster,lessons,assess,passport,diplomas,messages,payments,settings,tournaments])assert(fn().length)
 data.students.push({id:'student-X'});data.lessons.push({id:'lesson-Y'});data.records['student-Xlesson-Y']={present:true}

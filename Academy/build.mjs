@@ -1,3 +1,4 @@
+import './tests/v6.mjs'
 import './tests/manage.mjs'
 import './tests/check.mjs'
 import fs from 'node:fs'

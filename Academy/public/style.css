@@ -19,3 +19,18 @@ body.admin{background:#f0f1ee;color:#202523;--accent:#ffce46;--round:9px}.admin 
 
 .family5{width:100%;padding:18px 0;border-top:2px solid #f2bd32;overflow-wrap:anywhere}.family5 summary{padding:10px 0;cursor:pointer}.dip5{text-align:center;border:3px double #bf9a3d;padding:15px;break-inside:avoid}
 @media print{body:has(.family5)>:not(dialog),dialog:has(.family5) button{display:none!important}dialog:has(.family5){position:static;display:block;width:100%;max-height:none;overflow:visible}dialog::backdrop{background:white}}
+.sw6{width:100%;display:flex;align-items:start;flex-direction:column;gap:1px;margin-bottom:6px;box-shadow:0 0 0 1px #8885}.sw6 small{font-size:12px;font-weight:450}
+.stick6 .line{position:sticky;top:0;z-index:2;background:var(--paper)}
+.grid6{overflow-wrap:anywhere}.unit6{border:var(--edge6) solid currentColor}.unit6 section:is(.hero,.feature,.text){padding-block:var(--pad6)}
+.g1{--max:1540px}.g2{--max:740px}.g3,.g18{margin:2% auto;width:94%;border-radius:var(--round);overflow:hidden;box-shadow:0 8px 40px #0002}.g18{text-align:center;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.g11 .unit6:nth-child(even) img{order:-1}.g14 .hero{min-height:78vh}.g16{border-left:4px solid var(--accent);margin-left:7%}.g16 .unit6{border-bottom:1px solid #8884}.g19{counter-reset:step}.g19 .unit6:not(.lead6) h2:before{counter-increment:step;content:counter(step,decimal-leading-zero) '   ';border-left:8px solid var(--accent);padding-left:12px}
+@media(min-width:761px){
+.Phone{display:none}
+.grid6:is(.g4,.g5,.g6,.g7,.g8,.g9,.g10,.g12,.g13,.g15,.g17){display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:18px;margin:2% auto;width:min(94%,var(--max))}
+.grid6:is(.g5,.g9,.g13,.g15){--cols:3}.grid6.g6{--cols:4}.grid6.g7{grid-template-columns:1fr 2fr}.grid6.g8{grid-template-columns:2fr 1fr}.grid6.g12{width:100%;gap:0}.grid6.g13{align-items:start}.g9>.unit6:nth-child(3n+2){grid-column:span 2}.grid6>:is(.lead6,.products,.strip){grid-column:1/-1}
+.grid6:is(.g4,.g5,.g6,.g7,.g8,.g9,.g10,.g12,.g13,.g15,.g17) .feature{display:flex;flex-direction:column}
+.grid6:is(.g10,.g15,.g17) .unit6:not(.lead6){border-radius:var(--round);padding:5%;box-shadow:0 6px 28px #0002;background:color-mix(in srgb,var(--ink) 5%,var(--paper))!important}
+.g15 .unit6{border-top:6px solid var(--accent)}.g17 .products{grid-template-columns:repeat(2,1fr)}.g13 img,.g17 img{order:-1}
+}
+@media(max-width:760px){.Desktop{display:none}.stick6 .line{position:static}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
