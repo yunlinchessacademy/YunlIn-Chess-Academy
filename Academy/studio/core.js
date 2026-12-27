@@ -42,6 +42,16 @@ function run(ctx,q,now=Date.now()){
  let live=()=>s.rooms.filter(active)
  const can=r=>rights(r.w).online&&(!r.b||rights(r.b).online)&&!r.pause
  const a=q.action
+ const titles=['coach','review','skills','homework','lesson','exercise']
+ const plan={coach:true,review:true,skills:true,lesson:true,exercise:true,homework:true,master:false,budget:0,reserve:1,student:false,daily:5,monthly:100,mode:'learn',hints:2,show:false,threshold:75,routine:'Is your king safe?\nWhich piece needs protection?\nWhat can you capture?',routineZh:'你的王安全嗎？\n哪個棋子需要保護？\n你可以吃哪個棋子？',...s.plan}
+ const today=new Date(now+28800000).toISOString().slice(0,10)
+ const ledger=s.usage?.month===today.slice(0,7)?s.usage:{month:today.slice(0,7),count:0}
+ if(ledger.day!==today){ledger.day=today;ledger.calls={}}
+ const eligible=l=>!l.forStudent||l.forStudent===owner
+ const focus=(key=owner)=>s.lessons.filter(l=>(!l.forStudent||l.forStudent===key)&&l.goal!=='study').slice(0,25).map(l=>{
+ const t=s.scores[l.id]?.[key];return {skill:l.skill||'other',attempts:t?.tries||0,solved:!!t?.passed}
+ })
+
  const side=r=>r.moves.length%2?'b':'w'
  const permitted=r=>can(r)&&!!r.b
  const activeClock=r=>!!(r.clock&&r.tick&&permitted(r))
@@ -101,10 +111,37 @@ function run(ctx,q,now=Date.now()){
   }
   arr.splice(1,0,arr.pop());e.round++;log('Round '+e.round)
  }
- if(['tournament','round','closeEvent','config','rule','publish','remove','pause','end','broadcast'].includes(a)){
+ if(a==='ask'){
+  check(plan.master&&titles.includes(q.tool)&&plan[q.tool]&&rights(me).study&&!noHelp()&&c.mode!=='class'&&plan.mode!=='assessment','AI is off for this activity')
+  check(!room?.b,'Finish your game before using AI')
+  check(admin||(plan.student&&titles.indexOf(q.tool)<4&&s.rules[me]?.ai!==false),'Coach approval needed')
+  check(ledger.count<plan.monthly&&(ledger.calls[owner]||0)<plan.daily,'AI request limit reached')
+  check(typeof q.fen==='string'&&q.fen.length<=120&&valid(q.fen),'Choose a valid board')
+  const board=new Chess(q.fen)
+  let facts={task:q.tool,language:q.zh?'Traditional Chinese':'simple English',position:q.fen,turn:board.turn(),legal:board.moves().slice(0,36)}
+  if(['skills','homework'].includes(q.tool))facts.records=focus(admin&&typeof q.target==='string'&&q.target?q.target:owner)
+  if(q.tool==='review'){check(q.best,'Use Compare first');check(c.analysis&&rights(me).engine);move(board,q.best);facts.engineSuggestion=q.best}
+  if(q.tool==='lesson'||q.tool==='exercise')facts.topic=text(q.topic,100)
+  if(q.tool==='coach'){number(q.step??0,0,700);facts.question=text((q.zh?plan.routineZh:plan.routine).split('\n')[q.step??0]||'',120)}
+  const reserve=(ledger.reserved||0)+plan.reserve
+  check(!plan.budget||reserve<=plan.budget,'Monthly AI allowance exhausted')
+  ledger.reserved=reserve
+  ledger.count++;ledger.calls[owner]=(ledger.calls[owner]||0)+1;s.usage=ledger
+  s.log.unshift({actor:me,label:'AI · '+q.tool,at:now});s.log=s.log.slice(0,40)
+  return {save:true,ai:{facts,instruction:plan[q.tool+'Prompt']||''}}
+ }
+ if(['plan','tournament','round','closeEvent','config','rule','publish','remove','pause','end','broadcast'].includes(a)){
   check(admin,'Administrator only')
   check(q.serial===s.serial,'Settings changed. Refresh and try again.')
-  if(a==='tournament'){
+  if(a==='plan'){
+   const v=q.plan
+   let next={budget:number(v.budget??0,0,100000),reserve:number(v.reserve??1,1,10000),daily:number(v.daily,1,100),monthly:number(v.monthly,1,3000),hints:number(v.hints,0,6),threshold:number(v.threshold,1,100),routine:text(v.routine,700),routineZh:text(v.routineZh,700)}
+   check(['learn','practice','assessment'].includes(v.mode)&&next.routine&&next.routineZh,'Check mode and routines')
+   next.mode=v.mode
+   for(let k of [...titles,'master','student','show'])next[k]=v[k]===true
+   for(let k of titles)next[k+'Prompt']=text(v[k+'Prompt'],500)
+   s.plan=Object.assign(plan,next);log('Teaching controls updated')
+  }else if(a==='tournament'){
    check(!s.event,'Close the current event first')
    let players=q.players
    check(Array.isArray(players)&&players.length>=2&&players.length<=10&&new Set(players).size===players.length&&players.every(u=>typeof u==='string'&&Object.hasOwn(roster,u)),'Select 2–10 accounts')
@@ -125,17 +162,27 @@ function run(ctx,q,now=Date.now()){
    s.config=c={...c,timed:p.timed===true,mode:p.mode,days:p.days,cap:number(p.cap,1,10),limit:number(p.limit,150,3000),note:text(p.note,200),noteZh:text(p.noteZh,200)}
    log('Mode '+c.mode+' · engine '+c.engine+' · live '+c.online+' · studio '+c.enabled)
   }else if(a==='rule'){
-   check(Object.hasOwn(roster,q.uid));s.rules[q.uid]={online:q.online===true,engine:q.engine===true};log('Player permissions updated')
+   check(Object.hasOwn(roster,q.uid));s.rules[q.uid]={ai:q.ai!==false,online:q.online===true,engine:q.engine===true};log('Player permissions updated')
   }else if(a==='publish'){
    check(typeof q.fen==='string'&&q.fen.length<140&&valid(q.fen)&&!(new Chess(q.fen)).game_over(),'Check starting position')
-   check(text(q.title,65)&&s.lessons.length<80,'Add a title. Maximum 80 exercises.')
+   let existing=q.editId?s.lessons.find(l=>l.id===q.editId):null
+   check(!q.editId||existing,'Exercise changed')
+   check(text(q.title,65)&&(existing||s.lessons.length<80),'Add a title. Maximum 80 exercises.')
    let goal=q.goal
    check(['mate','move','drawing','study'].includes(goal))
    let answer=''
+   if(goal==='mate'&&q.max===1)check(new Chess(q.fen).moves().some(m=>m.endsWith('#')),'This position has no mate in one')
    if(goal==='move'){move(new Chess(q.fen),q.answer);answer=q.answer}
    let art=marks(q.art)
    if(goal==='drawing')check(art.length,'Draw the solution first')
-   s.lessons.unshift({id:id(),chapter:text(q.chapter,55),title:text(q.title,65),note:text(q.note,600),fen:q.fen,goal,art,answer,max:number(q.max,1,100),created:now})
+   let target=q.forStudent||''
+   if(target)check(Object.keys(roster).some(u=>target===u&&(!ctx.profiles?.[u]||!Object.keys(ctx.profiles[u]).length)||Object.keys(ctx.profiles?.[u]||{}).some(k=>u+'/'+k===target)),'Choose a current student')
+   let skill=['safety','protection','capture','mate','ending','other'].includes(q.skill)?q.skill:'other'
+   const draft={id:existing?.id||id(),skill,forStudent:target,chapter:text(q.chapter,55),title:text(q.title,65),note:text(q.note,600),fen:q.fen,goal,art,answer,max:number(q.max,1,100),created:now}
+   if(existing){
+    if(s.scores[existing.id]&&['fen','answer','art','max','goal','forStudent','skill'].some(k=>JSON.stringify(existing[k]??(k==='skill'?'other':''))!==JSON.stringify(draft[k])))throw Error('This task has attempts. Publish a copy to change the goal or board.')
+    Object.assign(existing,draft)
+   }else s.lessons.unshift(draft)
    log('Published '+text(q.title,65))
   }else if(a==='remove'){
    check(s.lessons.some(l=>l.id===q.id))
@@ -150,7 +197,7 @@ function run(ctx,q,now=Date.now()){
   }
  }else if(a==='engine'){
   const l=s.lessons.find(l=>l.id===q.id&&l.goal==='mate')
-  check(rights(me).engine&&!noHelp()&&(c.mode!=='class'||l&&c.study),'Engine paused')
+  check(rights(me).engine&&!noHelp()&&(c.mode!=='class'||l&&eligible(l)&&c.study),'Engine paused')
   return {engine:true}
  }else if(['create','join','move','leave','draw'].includes(a)){
   check(a==='leave'||rights(me).online,'Member games paused')
@@ -187,7 +234,7 @@ function run(ctx,q,now=Date.now()){
   save=true
  }else if(a==='submit'){
   let l=s.lessons.find(l=>l.id===q.id)
-  check(!noHelp()&&rights(me).study&&l&&l.goal!=='study')
+  check(!noHelp()&&rights(me).study&&l&&eligible(l)&&l.goal!=='study')
   let pass=false
   if(l.goal==='drawing'){
    const norm=x=>x.map(m=>[m.a,m.b,m.c,m.t].join(':')).sort().join('|')
@@ -209,11 +256,12 @@ function run(ctx,q,now=Date.now()){
  const e=s.event
  const cup=e&&(admin||e.players.includes(me))?{title:e.title,round:e.round,total:e.order.length-1,standing:e.players.map((u,i)=>({label:admin?roster[u]||'Inactive':'P'+(i+1),self:u===me,points:e.totals[u]})).sort((a,b)=>b.points-a.points),ready:e.pairs.every(p=>p.result)}:null
  function view(r){return {names:admin?[roster[r.w]||'Inactive',roster[r.b]||'…'].join(' vs '):undefined,clock:remaining(r),timeout:r.timeout,competition:!!r.event,id:r.id,side:r.w===me?'w':r.b===me?'b':'watch',joined:!!r.b,moves:r.moves,paused:!can(r),manual:!!r.pause,offer:!r.offer?'':r.offer===me?'mine':'theirs',result:r.result||'',at:r.at}}
- const out={profiles,student,cup,rating:s.ratings[me]??1000,admin,perm,config:c,open:hours(c,now),serial:s.serial,room:room?view(room):null,
+ const teaching=Object.fromEntries(Object.entries(plan).filter(([k])=>admin||!k.endsWith('Prompt')))
+ const out={teaching,aiAllowed:admin||(plan.student&&s.rules[me]?.ai!==false),profiles,student,cup,rating:s.ratings[me]??1000,admin,perm,config:c,open:hours(c,now),serial:s.serial,room:room?view(room):null,
  history:s.rooms.filter(r=>own(r)&&r.result).sort((x,y)=>y.at-x.at).slice(0,5).map(view),
- lessons:perm.study||admin?s.lessons.map(({answer,...l})=>({...l,art:l.goal==='drawing'&&!admin?[]:l.art,score:s.scores[l.id]?.[owner]})):[],
+ lessons:perm.study||admin?s.lessons.filter(l=>admin||eligible(l)).map(({answer,forStudent,...l})=>({...l,...(admin?{answer,forStudent}:{}),assigned:!!forStudent,art:l.goal==='drawing'&&!admin?[]:l.art,score:s.scores[l.id]?.[owner]})):[],
  broadcast:perm.study?s.broadcast:null}
- if(admin)Object.assign(out,{used:Math.ceil(new TextEncoder().encode(JSON.stringify(s)).length/18000),ratings:s.ratings,participants:ctx.profiles||{},roster,rules:s.rules,log:s.log,rooms:live().map(view),scores:s.scores})
+ if(admin)Object.assign(out,{requests:ledger.count,reserved:ledger.reserved||0,used:Math.ceil(new TextEncoder().encode(JSON.stringify(s)).length/18000),ratings:s.ratings,participants:ctx.profiles||{},roster,rules:s.rules,log:s.log,rooms:live().map(view),scores:s.scores})
  return {save,out}
 }
 module.exports={run,defaults}

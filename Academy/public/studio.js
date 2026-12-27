@@ -18,21 +18,54 @@ async function transport(q){
  if(profile)q.student=profile
  if(sim)return sim(q)
  let token=await access()
- if(!token)throw Error('Open Academy and sign in in this tab. 請先登入。')
- let r=await fetch('/api/studio',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(q),signal:AbortSignal.timeout(14000)})
- if(!r.ok)throw Error((await r.json()).error||'Connection error')
+ if(!token)throw Error('Sign in with Academy ↗ in this tab, then choose Chess Studio. 請在此分頁登入。')
+ let r=await fetch('/api/studio',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(q),signal:AbortSignal.timeout(q.action==='engine'||q.action==='ask'?35000:14000)})
+ if(!r.ok){
+ const detail=await r.json().catch(()=>null)
+ throw Error('HTTP '+r.status+' · '+(detail?.error||tr('Studio unavailable','教室無法連線')))
+ }
+ if(q.delivery==='segment8')return r.json()
+ if(q.action==='engine'&&r.headers.get('content-type')?.includes('application/json')){
+ const packet=await r.json()
+ if(packet.format!=='gzip-base64'||typeof packet.payload!=='string')throw Error('SF71 · package')
+ try{
+ const bytes=Uint8Array.from(atob(packet.payload),ch=>ch.charCodeAt(0))
+ return new Blob([bytes])
+ }catch{throw Error('SF71 · transfer')}
+ }
  return q.action==='engine'?r.blob():r.json()
 }
 function release(){stop();if(url)URL.revokeObjectURL(url);url=''}
+async function firstDelivery(t){
+ let blob=await transport({action:'engine',delivery:'sf71',id:lesson?.id})
+ if(t!==generation)throw Error()
+ const head=new Uint8Array(await blob.slice(0,2).arrayBuffer())
+ if(head[0]===31&&head[1]===139){
+ if(typeof DecompressionStream==='undefined')throw Error('SF72 · '+tr('Update Chrome','請更新 Chrome'))
+ try{blob=await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob()}
+ catch{throw Error('SF73 · '+tr('Incomplete download','下載不完整'))}
+ }
+ if(blob.size!==4831857||!(await blob.slice(0,150).text()).includes('Stockfish.js'))throw Error('SF74 · '+tr('Wrong engine file','引擎檔案不符'))
+ return blob
+}
 async function engineFile(){
  if(url)return url
- const t=generation,blob=await transport({action:'engine',id:lesson?.id})
+ const t=generation
+ let blob
+ try{blob=await firstDelivery(t)}catch(e){
+ if(t!==generation||sim||/HTTP (401|403|409)/.test(e.message))throw e
+ message(tr('Trying backup download…','正在嘗試備用下載…'))
+ const halves=await Promise.all([0,1].map(part=>transport({action:'engine',delivery:'segment8',part,id:lesson?.id})))
+ blob=new Blob(halves.map(x=>x.segment))
+ if(blob.size!==4831857||!(await blob.slice(0,150).text()).includes('Stockfish.js'))throw Error('SF80 · check API version')
+ }
  if(t!==generation)throw Error()
  return url=URL.createObjectURL(new Blob([blob],{type:'text/javascript'}))
 }
 const budget=()=>Math.min(data.config.limit,data.config.mode==='economy'?250:3000)
 const engineOn=()=>data.perm.engine&&(!data.room?.joined||data.room.paused)&&(data.config.mode!=='class'||lesson?.goal==='mate')
-const allowed=k=>engineOn()&&page!=='live'&&!locked&&(lesson?lesson.goal==='mate'&&k==='play':k==='play'||data.config[k==='hint'?'hints':'analysis'])
+const hintCounts=new Map()
+const allowed=k=>(k==='play'||data.teaching.mode!=='assessment'&&(k!=='hint'||(hintCounts.get(game.fen())||0)<data.teaching.hints))&&engineOn()&&page!=='live'&&!locked&&(lesson?lesson.goal==='mate'&&k==='play':k==='play'||data.config[k==='hint'?'hints':'analysis'])
 function replay(r){
  stop();game=new Chess();start=game.fen();stack=[];selected='';art=[];flipped=r.side==='b'
  for(let u of r.moves)stack.push(game.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]}))
@@ -40,7 +73,7 @@ function replay(r){
 }
 function openPage(name,l=null){
  if(pending){say(tr('Please try again in a moment','請稍候再試'));return}
- pageEpoch++;if(el('promo').open)el('promo').close();release();page=name;lesson=l;locked=false;watch=match=stamp=feedback=anchor='';tool='move'
+ pageEpoch++;review8=null;best8='';step8=0;if(el('promo').open)el('promo').close();release();page=name;lesson=l;locked=false;watch=match=stamp=feedback=anchor='';tool='move'
  el('mode').value=l?.goal==='mate'?l.fen.split(' ')[1]:name==='free'&&engineOn()?'w':'both'
  reset(new Chess(l?.fen||new Chess().fen()));art=l?[...l.art]:[]
  paint(true)
@@ -55,11 +88,13 @@ async function update(action='sync',args={}){
  result=await transport({action:'sync'})
  }
  const prev=data,first=!data,changed=first||data.serial!==result.serial||data.admin!==result.admin
+ if(!result.teaching)throw Error('Studio 8 needs the matching Academy/api/studio.js and Academy/studio/core.js')
  data=result;profile=result.student;last=Date.now();pending=false
  if(!data.admin&&data.room?.joined&&!data.room.paused&&page!=='live')return openPage('live')
  el('studio').hidden=el('bar').hidden=false
  if(first||page==='coach'&&!data.admin||lesson&&!data.lessons.some(x=>x.id===lesson.id)){
- openPage(data.room?'live':data.config.mode==='class'?'study':'free');return
+ let route=first&&typeof location!=='undefined'?location.hash.slice(1):''
+ openPage(data.room?'live':data.config.mode==='class'&&!data.admin?'study':route==='coach'&&data.admin?'coach':['study','live'].includes(route)?route:'free');return
  }
  if(!engineOn()){release();el('mode').value='both';if(lesson?.goal==='mate')feedback=tr('Stockfish paused','引擎已暫停')}else if(lesson?.goal==='mate'){el('mode').value=lesson.fen.split(' ')[1];if(!locked)feedback=''}
  if(data.config.mode==='class'&&page==='free'&&!data.admin)return openPage('study')
@@ -95,6 +130,7 @@ function paint(full){
  say([paused?tr('Studio paused','教室暫停'):'',zh?c.noteZh||c.note:c.note||c.noteZh,page==='free'&&!perm.engine?tr('Stockfish paused · practice board only','引擎暫停 · 自由練習'):'',r&&page!=='live'?tr('Return to Member game','返回會員對戰'):''].filter(Boolean).join(' · '))
  if(full){panel.replaceChildren()
  if(page==='coach')coachPanel()
+ if(page==='free')practice8(panel)
  if(page==='live')livePanel()
  if(page==='study')studyPanel()
  }
@@ -140,6 +176,7 @@ function liveMove(m){
  return true
 }
 function studyPanel(){
+ if(!lesson)studyShelf8(panel)
  const b=data.broadcast
  if(b)btn(panel,tr('Load classroom board','載入示範棋盤'),()=>{openPage('study');reset(new Chess(b.fen));art=b.art.slice();render();feedback=b.note;render()},'gold')
  if(data.lessons.length){
@@ -156,7 +193,7 @@ function studyPanel(){
  if(lesson.goal==='drawing')btn(panel,tr('Check drawing','檢查標記'),()=>{if(!pending){locked=true;update('submit',{id:lesson.id,art})}},'gold')
  }
  for(let l of data.lessons){
- let b=btn(panel,(l.score?.passed?'✓ ':'')+[l.chapter,l.title].filter(Boolean).join(' · '),()=>openPage('study',l),lesson?.id===l.id?'on':'')
+ let b=btn(panel,(l.score?.passed?'✓ ':'')+(l.assigned?'★ ':'')+[l.chapter,l.title].filter(Boolean).join(' · '),()=>openPage('study',l),lesson?.id===l.id?'on':'')
  if(l.goal==='mate'&&(!data.perm.engine||(data.room?.joined&&!data.room.paused))){b.disabled=true;b.textContent+=' · Stockfish paused'}
  }
 }
@@ -171,6 +208,7 @@ function coachPanel(){
  const c=data.config,serial=data.serial
  const save=(patch)=>update('config',{serial,config:{...c,...patch}})
  node('h2',panel,tr('Play controls','對局管理'))
+ settings8()
  for(let [key,name] of Object.entries({online:tr('Member games','會員對戰'),engine:'Stockfish',study:tr('Lessons','課程'),enabled:tr('Studio','教室')})){
  let b=btn(panel,name+' · '+(c[key]?'ON':'OFF'),()=>save({[key]:!c[key]}),c[key]?'on':'')
  b.setAttribute('aria-pressed',c[key])
@@ -197,7 +235,8 @@ function coachPanel(){
  d=group(panel,tr('Family permissions','家庭權限'))
  for(let [uid,label] of Object.entries(data.roster)){
  let item=group(d,label||'Family'),rule=data.rules[uid]||{},o=field(item,'Member games',rule.online!==false,'checkbox'),e=field(item,'Stockfish',rule.engine!==false,'checkbox')
- btn(item,tr('Save','儲存'),()=>update('rule',{uid,serial,online:o.checked,engine:e.checked}))
+ let allowAI=field(item,'AI',rule.ai!==false,'checkbox')
+ btn(item,tr('Save','儲存'),()=>update('rule',{uid,serial,ai:allowAI.checked,online:o.checked,engine:e.checked}))
  }
  d=group(panel,tr('Live boards','即時棋盤'))
  btn(d,tr('Refresh list','重新整理'),()=>update().then(()=>{if(data)paint(true)}))
@@ -208,16 +247,29 @@ function coachPanel(){
  btn(d,'End',()=>{if(confirm('End game?'))update('end',{id:r.id,serial})})
  }
  d=group(panel,tr('New exercise · use current board','建立練習 · 目前棋盤'))
- let chapter=field(d,tr('Chapter','章節')),title=field(d,tr('Title','標題')),note=field(d,tr('Instructions','說明'))
+ let chapter=field(d,tr('Chapter','章節')),title=field(d,tr('Title','標題')),note=area8(d,tr('Instructions','說明'),'')
  node('p',d,tr('Use Set a practice position below Moves, then add markings. For drawing tasks, students must match the colours and shapes.','在棋譜下方設定局面，再加入標記。'),'soft')
  let goal=select(d,{study:'Study · 示範',mate:'Mate vs Stockfish · 將死',move:'Find a move · 找走法',drawing:'Copy hidden markings · 標記'},'study',()=>{})
  let max=field(d,'Mate in ≤ moves',2,'number'),answer=field(d,'Best move e.g. e2e4')
- btn(d,tr('Publish exercise','發布練習'),()=>update('publish',{serial,chapter:chapter.value,title:title.value,note:note.value,goal:goal.value,max:+max.value,answer:answer.value.trim(),fen:game.fen(),art}),'gold')
+ let skill=select(d,topics8,'other',()=>{}),target=select(d,targets8(),'',()=>{})
+ builder8(d,title,note,goal,max,answer,skill,target)
+ let editId=''
+ const saveTask=(overwrite)=>update('publish',{serial,editId:overwrite?editId:'',skill:skill.value,forStudent:target.value,chapter:chapter.value,title:title.value,note:note.value,goal:goal.value,max:+max.value,answer:answer.value.trim(),fen:game.fen(),art})
+ btn(d,tr('Publish new exercise','發布新練習'),()=>saveTask(false),'gold')
+ const change=btn(d,tr('Save changes','儲存變更'),()=>saveTask(true))
+ change.hidden=true
+ const author=d
  btn(d,tr('Share board','分享棋盤'),()=>update('broadcast',{serial,fen:game.fen(),art,note:note.value}))
  btn(d,tr('Stop sharing','停止分享'),()=>update('broadcast',{serial}))
  d=group(panel,tr('Attempts & results','成績'))
  for(let l of data.lessons){
  let sub=group(d,l.title)
+ btn(sub,tr('Edit or duplicate','編輯或複製'),()=>{
+ editId=l.id;title.value=l.title;note.value=l.note;chapter.value=l.chapter;answer.value=l.answer||'';skill.value=l.skill||'other'
+ target.value=l.forStudent||'';goal.value=l.goal;max.value=l.max
+ el('mode').value='both';reset(new Chess(l.fen));art=l.art.slice();render()
+ change.hidden=false;author.open=true;author.scrollIntoView({block:'nearest'});title.focus()
+ })
  for(let [uid,stats] of Object.entries(data.scores[l.id]||{}))node('p',sub,(studentName(uid))+' · '+stats.tries+(stats.passed?' ✓':' —'))
  btn(sub,'Delete',()=>{if(confirm('Delete this exercise and scores?'))update('remove',{serial,id:l.id})})
  }
