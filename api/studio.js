@@ -10,6 +10,8 @@ module.exports=async function handler(req,res){
  if(!Authorization?.startsWith('Bearer '))return error(401,'Sign in first')
  if(!base||!apikey||!/^[a-f0-9]{64}$/.test(secret_key||''))return error(503,'Ask the owner to finish Chess Studio setup.')
  const q=req.body
+ const aiReady=!!(process.env.OPENAI_API_KEY&&process.env.OPENAI_MODEL)
+ if(q?.action==='ask'&&!aiReady)return error(503,'Connect the AI provider in Vercel first.')
  if(!q||typeof q.action!=='string'||JSON.stringify(q).length>16000)return error(400,'Request too large')
  async function rpc(body){
   const r=await fetch(base.replace(/\/$/,'')+'/rest/v1/rpc/yca_studio_bridge',{method:'POST',headers:{apikey,Authorization,'Content-Type':'application/json'},body:JSON.stringify({secret_key,...body}),signal:AbortSignal.timeout(8000)})
@@ -25,13 +27,31 @@ module.exports=async function handler(req,res){
    let result
    try{result=run(ctx,q)}catch(e){return error(409,e.name==='Error'?e.message:'Invalid request')}
    if(result.engine){
+    if(q.delivery==='segment8'){
+     if(q.part!==0&&q.part!==1)return error(400,'Bad segment')
+     const source=require('node:zlib').gunzipSync(Buffer.from(packedEngine,'base64')).toString()
+     const middle=Math.floor(source.length/2)
+     return res.status(200).json({segment:q.part===0?source.slice(0,middle):source.slice(middle)})
+    }
     if(q.delivery==='sf71')return res.status(200).json({format:'gzip-base64',payload:packedEngine})
     const engine=Buffer.from(packedEngine,'base64')
     res.setHeader('Content-Type','application/octet-stream')
     res.setHeader('Content-Encoding','gzip')
     return res.status(200).end(engine)
    }
-   if(!result.save||(await rpc({replacement:ctx.state,expected:ctx.rev})).saved)return res.status(200).json(result.out)
+   if(result.save&&!(await rpc({replacement:ctx.state,expected:ctx.rev})).saved)continue
+   if(result.ai){
+    try{
+     const reply=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},signal:AbortSignal.timeout(26000),body:JSON.stringify({model:process.env.OPENAI_MODEL,store:false,max_output_tokens:1100,instructions:'You assist a school chess teacher. Write in the requested language only. Use the supplied chess facts. Plain text, max 90 words. Never give personal, diagnostic or non-chess advice. '+({coach:'Ask one guiding question without giving a move.',review:'Explain the supplied engine suggestion. Do not infer an evaluation.',skills:'Summarise patterns from practice counts. Flag insufficient evidence.',homework:'Recommend a short practice sequence from observed difficulties.',lesson:'Draft a timed lesson with a demonstration, practice, assessment.',exercise:'Write one board exercise question for this exact position. Leave out its answer.'})[q.tool]+' Teacher preferences: '+result.ai.instruction,input:JSON.stringify(result.ai.facts)})})
+     if(!reply.ok)return error(502,'AI provider HTTP '+reply.status+'. Check model and billing.')
+     const payload=await reply.json()
+     const answer=payload.output?.flatMap(x=>x.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join(' ').trim()
+     if(!answer)return error(502,'No AI text returned. Try a different model.')
+     return res.status(200).json({draft:answer.slice(0,1400)})
+    }catch{return error(502,'AI unavailable. Your board is still available.')}
+   }
+   if(result.out?.admin!==undefined)result.out.aiReady=aiReady
+   return res.status(200).json(result.out)
   }
   return error(409,'Please refresh and retry')
  }catch(e){return e.message==='access'?error(403,'Please sign in with an active academy membership.'):error(503,'Check Studio database setup and connection.')}

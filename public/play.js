@@ -33,7 +33,10 @@ function render(){
   b.className='sq'+((col+row)%2?' dark':'')+(last&&(last.from===s||last.to===s)?' last':'')+(selected===s?' selected':'')+(legal.some(m=>m.to===s)?p?' target take':' target':'')+(p?.type==='k'&&p.color===game.turn()&&game.in_check()?' check':'')
   b.setAttribute('aria-label',s+(p?' '+(p.color==='w'?tr('White','白'):tr('Black','黑'))+' '+tr({p:'pawn',n:'knight',k:'king',q:'queen',b:'bishop',r:'rook'}[p.type],{p:'兵',n:'馬',k:'王',q:'后',b:'象',r:'車'}[p.type]):''))
   b.innerHTML=(p?icon(p):'')+(j%8?'':'<i>'+s[1]+'</i>')+(j<56?'':'<i class=file>'+s[0]+'</i>')
-  b.dataset.s=s;b.onclick=()=>tap(s);board.append(b)
+  b.dataset.s=s;b.draggable=!!p;b.ondragstart=e=>{if(tool!=='move'||!p||busy||game.turn()!==p.color||ai()){e.preventDefault();return}e.dataTransfer.setData('text/plain',s)}
+  b.ondragover=e=>e.preventDefault()
+  b.ondrop=e=>{e.preventDefault();let a=e.dataTransfer.getData('text/plain');if(tool==='move'&&/^[a-h][1-8]$/.test(a)&&a!==s){selected='';tap(a);tap(s)}}
+  b.onclick=()=>tap(s);board.append(b)
  }
  let list=el('moves');list.replaceChildren()
  let number=Number(start.split(' ')[5])
@@ -45,7 +48,7 @@ function render(){
  el('undo').disabled=!stack.length
  for(let id of ['hint','analyse'])el(id).disabled=end||busy||ai()||broken
  el('retry').hidden=!broken
- el('status').textContent=broken?tr('Offline','無法載入'):busy?tr('Thinking…','思考中…'):tr('Practice · 7.1','練習 · 7.1')
+ el('status').textContent=broken?tr('Offline','無法載入'):busy?tr('Thinking…','思考中…'):url?tr('Ready · 8.0','就緒 · 8.0'):tr('Practice · 8.0','練習 · 8.0')
  decorate()
 }
 function tap(s){if(intercept(s))return
@@ -60,7 +63,7 @@ function tap(s){if(intercept(s))return
  el('promo').showModal()
 }
 const uci=m=>m.from+m.to+(m.promotion||'')
-function play(m){if(!data||locked)return;if(liveMove(m))return;art=[];let move=game.move(m);if(!move)return fail();stack.push(move);if(!finishTask())refresh()}
+function play(m){if(!data||locked)return;if(liveMove(m))return;best8='';art=[];let move=game.move(m);if(!move)return fail();stack.push(move);if(!finishTask())refresh()}
 let generation=0;function stop(){generation++;clearTimeout(timeout);worker?.terminate();worker=null;busy=false}
 function fail(reason){
  stop();release();broken=true
@@ -104,9 +107,14 @@ async function search(kind){if(!allowed(kind))return;const ticket=generation
  stop()
  let best=game.moves({verbose:true}).find(m=>uci(m)===line.split(' ')[1])
  if(!best)return fail()
+ if(kind==='test'){message(tr('Stockfish passed · Legal move ','引擎測試通過 · 合法走法 ')+best.san);render();return}
  if(kind==='play')return play(best)
- if(kind==='hint'){selected=best.from;message(tr('Look at the piece on ','看看這格的棋子 ')+best.from+'.')}
+ if(kind==='hint'){
+ hintCounts.set(game.fen(),(hintCounts.get(game.fen())||0)+1)
+ if(data.teaching.show&&data.teaching.mode==='learn')art=[{t:'arrow',a:best.from,b:best.to,c:'green'}]
+ selected=best.from;message(tr('Look at the piece on ','看看這格的棋子 ')+best.from+'.')}
  else{
+ if(review8===game.fen()){best8=uci(best);art=art.filter(x=>x.c!=='green');art.push({t:'arrow',a:best.from,b:best.to,c:'green'})}
  let trial=new Chess(game.fen()),moves=[]
  for(let item of pv.split(' ').slice(0,5)){let m=trial.moves({verbose:true}).find(m=>uci(m)===item);if(!m)break;trial.move(m);moves.push(m.san)}
  message(tr('Best move ','最佳走法 ')+best.san+' · '+score+'\n'+moves.join('  '))
@@ -115,7 +123,7 @@ async function search(kind){if(!allowed(kind))return;const ticket=generation
  }
  send('uci')
 }
-function reset(g){art=[];anchor='';game=g;start=g.fen();stack=[];flipped=el('mode').value==='b';el('problem').textContent='';refresh()}
+function reset(g){review8=null;best8='';art=[];anchor='';game=g;start=g.fen();stack=[];flipped=el('mode').value==='b';el('problem').textContent='';refresh()}
 el('hint').onclick=()=>search('hint')
 el('analyse').onclick=()=>search('analysis')
 el('retry').onclick=()=>search(ai()?'play':'analysis')
