@@ -150,7 +150,7 @@ function site(d,slug='home',asMember=role!=='guest'){
  d=normal(d);let p=d.pages.find(x=>x.slug===slug),h={...d.theme,...p?.style}
  let links=d.pages.filter(x=>x.menu!=='no').map(x=>'<a '+(x===p?'aria-current="page"':'')+' href="#/'+e(x.slug)+'">'+e(x[lang])+'</a>').join('')
  let brand='<a class=brand href="#/home"><img class=crest src="'+logo(h)+'" alt="Yunlin Chess Academy"><span>'+e(h.name)+'<small>'+e(h.nameEn)+'</small></span></a>'
- let header='<div class="line '+(h.header==='stacked'?'stacked':'')+'"><header>'+brand+'<nav>'+links+'</nav><div class=actions><button class=quiet onclick="language()">'+t('EN','中文')+'</button><button class=dark onclick="account()">'+(!asMember?t('會員登入','Sign in'):t('我的帳戶','My account'))+'</button></div></header></div>'
+ let header='<div class="line '+(h.header==='stacked'?'stacked':'')+'"><header>'+brand+'<nav>'+links+(asMember?'<a href="/chess.html">'+t('西洋棋教室','Chess Studio')+'</a>':'')+'</nav><div class=actions><button class=quiet onclick="language()">'+t('EN','中文')+'</button><button class=dark onclick="account()">'+(!asMember?t('會員登入','Sign in'):t('我的帳戶','My account'))+'</button></div></header></div>'
  let content=p?p.blocks.map((b,i)=>{
  if(b.kind==='product')return (p.blocks[i-1]?.kind==='product'?'':'<section class=products>')+card(b,i)+(p.blocks[i+1]?.kind==='product'?'':'</section>')
  let v=b[lang],title=e(v.title),body=e(v.body),image=pic(b.image),label=e(lang==='zh'?b.ctaZh:b.ctaEn),url=safeUrl(b.url)

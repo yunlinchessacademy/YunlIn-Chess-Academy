@@ -1,0 +1,108 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Chess Studio 7 · Start here</title>
+<style>body{background:#f4f3ea;color:#19362d;margin:30px auto;padding:0 16px;max-width:800px;font:17px/1.55 system-ui}section{background:white;border-radius:15px;padding:22px;margin:18px auto}h1,h2{line-height:1.2}h2{margin-top:0}button{background:#ffd054;border:0;padding:12px 20px;font:bold 16px system-ui;border-radius:8px;cursor:pointer}textarea{width:100%;height:8em;margin:15px 0;white-space:pre;font:14px monospace}code{overflow-wrap:anywhere;background:#eeeeea;padding:2px}li{margin-bottom:9px}aside{background:#12392d;color:white;padding:22px;border-radius:18px}a{color:inherit}small{font-weight:bold;letter-spacing:2px}@media print{textarea,button{display:none}}</style>
+<small>YUNLIN CHESS ACADEMY　/　STUDIO 7 FOR V6</small><h1>Chess Studio 7 · Start here</h1>
+<aside><b>Try the separate Yunlin_Studio_7_Demo.html on your computer first.</b> Open it in Chrome. All five demo seats share one tab. Refreshing clears the demo. Your real school is never contacted. Keep this demo and the setup guide off your public website.</aside>
+<section><h2>1　Try a lesson and a game</h2>
+<ol><li>Choose Student A in the LOCAL DEMO menu. Move the white pawn from e2 to e4. Wait for Black to reply. Use 繁體中文 or English in the header.</li>
+<li>Open Lessons → Corner mate. Move the queen from g6 to g7. Look for ✓. For Safe squares, change Move to Circle, select green, tap e4, then Check drawing.</li>
+<li>Choose Member game → Create game. Write down the code. Switch to Student B in the same tab. Choose Member game, enter the code, and click Join. Switch to Student A to move White. Use Student B for Black.</li>
+<li>Switch to Coach, then open the Coach tab. Click Member games · ON to pause. Return to Student A and check that the game is paused. Switch back to Coach to resume. A fresh installation starts with member games OFF. Existing installations keep previous settings.</li></ol></section>
+<section><h2>Try the new features</h2>
+<p><b>Separate progress.</b> Switch to Student A → Lessons. Select Anna and solve Corner mate. Select Alex and check that the progress changes. Real profiles come from eligible linked student records. One family still shares one login and one playing seat. Profiles share the same trusted family login. Older family results remain with the family and are not assigned to a child.</p>
+<p><b>Timed practice.</b> Open Coach → Hours &amp; performance. Turn on Allow timed games and Save settings. Keep the default seven days and equal opening and closing times. Now choose a 5, 10 or 15 minute game from Member game. Time starts when Black joins. An open tab polls for updates. Closing the tab does not pause the clock. Practice clocks include network delay. Keep them off on slow networks.</p>
+<p><b>Tournament.</b> Start with no open games and enable Member games. In Coach → Academy cup select 2–10 different accounts. In the demo choose Student A, B and C. Start round 1. Players open Member game. Each pair plays once. An odd player waits each round. After all games finish, refresh the standings and click Next round. If disconnected, reopen the game within 24 hours. Save a screenshot before closing the event. Club ratings start at 1,000 and only tournament results affect them. A player leaving an event game resigns even during a pause. Coach closures and expired games earn neither side points. These are informal, untimed training events, separate from the original academy event records.</p>
+<p><b>Local test only.</b> Do not post this demo on the live website. Refreshing the demo resets the seats, results and ratings. Production access requires sign-in.</p></section>
+<section><h2>2　Protect your current school</h2>
+<p>This is a full Academy folder based on V6 revision <code>4aed88e</code>. It creates the Studio table if missing and updates its function. It does not replace your V6 database, payments, public design or member records. It does replace application files. Compare any custom changes since that revision before uploading.</p>
+<ol><li>Finish current games first. On your Mac double-click Yunlin_Studio_7.zip. Open the extracted folder. Keep this page open.</li>
+<li>In GitHub open your academy repository. Click Code → Download ZIP. Keep this original in a safe place. Record your current working Vercel production deployment and back up your database.</li>
+<li>Rehearse first with a separate V6 test database, a test repository and a separate Vercel project. Use fake accounts. Check the project name at every step. Never connect a test site to student records. Use only a database with the existing Version 6 components installed. If you see a missing V6 table or function, stop.</li>
+<li>If you had the previous Studio, keep your existing STUDIO_KEY for that same database. Repeat steps 3–7 with your real academy only after the rehearsal passes. Each database has its own key. Do not rerun the original V6 installation or any V5 upgrade.</li></ol></section>
+<section><h2>3　Install or update Studio 7</h2><p>Open the correct Supabase project. Choose SQL Editor. Click + for a blank query. Click Copy SQL here. In the blank query press Command + V, then Run.</p><button onclick="copyBox(this)">Copy SQL</button><textarea readonly spellcheck="false">-- Studio 7. Rehearse on a test copy of V6. Keeps existing Studio data and key.
+begin;
+select &#x27;yca.v6_policy&#x27;::regclass,&#x27;yca.v5_links&#x27;::regclass;
+select &#x27;yca.v5_students&#x27;::regclass,&#x27;public.yca_role()&#x27;::regprocedure,&#x27;yca.v5_active(jsonb)&#x27;::regprocedure;
+create table if not exists yca.studio_store (
+ id boolean primary key default true check(id),
+ bridge text not null default replace(gen_random_uuid()::text||gen_random_uuid()::text,&#x27;-&#x27;,&#x27;&#x27;),
+ revision bigint not null default 0,
+ body jsonb not null default &#x27;{}&#x27;::jsonb
+);
+alter table yca.studio_store enable row level security;
+revoke all on yca.studio_store from public, anon, authenticated;
+insert into yca.studio_store default values on conflict(id) do nothing;
+create or replace function public.yca_studio_bridge(secret_key text,expected bigint default null, replacement jsonb default null)
+returns jsonb language plpgsql security definer set search_path=&#x27;&#x27; as $$
+declare me uuid:=auth.uid(); role_name text; snapshot jsonb; rev bigint; roster jsonb; profiles jsonb;
+begin
+ if me is null or not exists(select 1 from yca.studio_store s where s.id and s.bridge=secret_key) then raise exception &#x27;Studio unavailable&#x27;;end if;
+ role_name:=public.yca_role();
+ if role_name not in (&#x27;admin&#x27;,&#x27;member&#x27;) or role_name is null then raise exception &#x27;Member sign-in required&#x27;;end if;
+ select body,revision into strict snapshot,rev from yca.studio_store where id;
+ select coalesce(jsonb_object_agg(x.uid::text,x.label),&#x27;{}&#x27;::jsonb) into roster from (
+ select u.id as uid,string_agg(s.body-&gt;&gt;&#x27;name&#x27;,&#x27;, &#x27; order by s.id) as label
+ from yca.v5_links l join yca.v5_students s on s.id=l.sid
+ join auth.users u on u.id=l.guardian and lower(u.email)=l.address
+ where u.deleted_at is null and u.email_confirmed_at is not null and yca.v5_active(s.body)
+ and not exists(select from yca.v6_policy where locked) group by u.id
+ union all select f.uid,&#x27;Coach&#x27; from yca.staff f where f.kind=&#x27;admin&#x27;
+ ) x;
+ if role_name&lt;&gt;&#x27;admin&#x27; and not (roster ? me::text) then raise exception &#x27;Active membership required&#x27;;end if;
+ if replacement is not null then
+   if jsonb_typeof(replacement)&lt;&gt;&#x27;object&#x27; or octet_length(replacement::text)&gt;1800000 then raise exception &#x27;Studio data limit&#x27;;end if;
+   update yca.studio_store set body=replacement,revision=revision+1 where id and revision=expected and bridge=secret_key;
+   return jsonb_build_object(&#x27;saved&#x27;,found);
+ end if;
+ select coalesce(jsonb_object_agg(t.uid,t.students),&#x27;{}&#x27;::jsonb) into profiles from (
+  select l.guardian::text uid,jsonb_object_agg(s.id,coalesce(s.body-&gt;&gt;&#x27;name&#x27;,&#x27;Student&#x27;)) students
+  from yca.v5_links l join yca.v5_students s on s.id=l.sid
+  join auth.users u on u.id=l.guardian and lower(u.email)=l.address
+  where u.deleted_at is null and u.email_confirmed_at is not null and yca.v5_active(s.body)
+  and (role_name=&#x27;admin&#x27; or u.id=me) and not exists(select from yca.v6_policy where locked)
+  group by l.guardian
+ ) t;
+ if role_name&lt;&gt;&#x27;admin&#x27; then
+  select jsonb_object_agg(k,&#x27;Member&#x27;::text) into roster from jsonb_object_keys(roster) as keys(k);
+ end if;
+ return jsonb_build_object(&#x27;version&#x27;,7,&#x27;profiles&#x27;,profiles,&#x27;me&#x27;,me,&#x27;admin&#x27;,role_name=&#x27;admin&#x27;,&#x27;roster&#x27;,roster,&#x27;rev&#x27;,rev,&#x27;state&#x27;,snapshot);
+end $$;
+revoke all on function public.yca_studio_bridge(text,bigint,jsonb) from public,anon,authenticated;
+grant execute on function public.yca_studio_bridge(text,bigint,jsonb) to authenticated;
+notify pgrst,&#x27;reload schema&#x27;;
+commit;
+</textarea><p>Expect success. Run this new box even if the previous Studio is installed. It replaces the Studio function and keeps its table and key. If anything else fails, stop. Never drop tables to clear an error.</p></section><section><h2>4　Get your private key</h2><p>Use a new blank SQL query. Copy this box, paste, and Run.</p><button onclick="copyBox(this)">Copy SQL</button><textarea readonly spellcheck="false">select bridge as &quot;STUDIO_KEY&quot; from yca.studio_store where id;
+</textarea><p>Copy the 64 characters from the single result cell into a password manager. Keep it private. Never put the value into GitHub, the website editor, screenshots or chat. The SQL command itself is not the key.</p></section><section><h2>5　Check the database</h2><p>Start another blank query. Paste only this box. Run.</p><button onclick="copyBox(this)">Copy SQL</button><textarea readonly spellcheck="false">select case when
+position(&#x27;profiles&#x27; in pg_get_functiondef(&#x27;public.yca_studio_bridge(text,bigint,jsonb)&#x27;::regprocedure))&gt;0
+and exists(select from yca.studio_store where length(bridge)=64 and jsonb_typeof(body)=&#x27;object&#x27;)
+and not has_table_privilege(&#x27;authenticated&#x27;,&#x27;yca.studio_store&#x27;,&#x27;UPDATE&#x27;)
+and not has_table_privilege(&#x27;anon&#x27;,&#x27;yca.studio_store&#x27;,&#x27;SELECT&#x27;)
+and (select count(*) from yca.studio_store)=1 and
+(select relrowsecurity from pg_class where oid=&#x27;yca.studio_store&#x27;::regclass)
+and not has_table_privilege(&#x27;authenticated&#x27;,&#x27;yca.studio_store&#x27;,&#x27;SELECT&#x27;)
+and not has_function_privilege(&#x27;anon&#x27;,&#x27;public.yca_studio_bridge(text,bigint,jsonb)&#x27;,&#x27;EXECUTE&#x27;)
+and has_function_privilege(&#x27;authenticated&#x27;,&#x27;public.yca_studio_bridge(text,bigint,jsonb)&#x27;,&#x27;EXECUTE&#x27;)
+then &#x27;PASS - Studio 7 structure&#x27; else &#x27;STOP&#x27; end as result;
+</textarea><p>Expect PASS - Studio 7 structure. This checks the table and basic permissions. If you see STOP or an error, pause the installation. Even a pass needs the two-account test in step 7.</p></section>
+<section><h2>6　Connect Vercel and upload</h2><ol>
+<li>Open your academy project in Vercel. Use project settings. Check Build and Deployment → Root Directory is <code>Academy</code> with a capital A. Leave the preset at Other. The included vercel.json supplies the build and output settings.</li>
+<li>Open Environment Variables for that project. Keep <code>SUPABASE_URL</code> and <code>SUPABASE_PUBLISHABLE_KEY</code> from the same V6 project. Check or add <code>STUDIO_KEY</code> as the name. Paste the private result from step 4 into Value. Select Production and mark sensitive. Save. No service-role key is used.</li>
+<li>GitHub → open the repository on main. Stay at the top level where Academy and Learning_hub appear together. Click Add file → Upload files. Drag only the extracted <b>Academy</b> folder from Finder. Check the list includes <code>Academy/api/studio.js</code>, <code>Academy/studio/engine.gz</code> and <code>Academy/public/chess.html</code>. If you see Academy/Academy, cancel and go up one level. Leave engine.gz compressed. Do not upload the ZIP, Tests, Database, setup guide or offline demo.</li>
+<li>Commit the files. In Vercel → Deployments wait for the latest commit to show Ready and Production. If you set the variable after the upload, redeploy that commit. Open Visit. Sign in again in the same tab.</li>
+<li>If an earlier public Stockfish experiment was deployed, check and retire old public demo links, engine files or deployments separately. This upload does not delete unrelated files.</li>
+</ol></section>
+<section><h2>7　Test before inviting families</h2>
+<ol><li>Admin → Chess Studio → Coach. Keep Studio, Lessons and Stockfish ON. Switch Member games ON. Normal resumes the schedule after Pause all. Individual switches retain their settings.</li>
+<li>Try opening /chess.html in a private window before login. The board should stay hidden. Test a linked expired family account with no other active students. Access should be refused.</li>
+<li>Use two different confirmed family logins with active V6 students, on separate devices or browser profiles. Each family uses one seat. A valid manual grant or an active paid package with classes remaining qualifies. Test the invitation, a move from each side, and a reload.</li>
+<li>During play switch Member games OFF. Moves should be rejected. Wait for the screen to catch up. Turn it back ON. Finish the game or resign before testing Stockfish. Switch Stockfish OFF and check that fresh engine play stops. Test that a third member cannot enter a full room. Check Coach → Attempts &amp; results after a task.</li>
+<li>Check your original login, shop, attendance, marks and payments. If something is wrong, use the rollback below.</li></ol></section>
+<section><h2>Teach from your own positions</h2>
+<p>In Coach look under Moves → Set a practice position. Choose Mate in 1 → Load for an example. Or enter a full FEN and click Load. Place pieces opens a board editor. Choose a piece, tap its squares, select the side to move and click Use position. The editor resets castling and en passant. Use FEN to preserve those rights.</p>
+<p>Select Arrow and tap two squares. Select Circle and tap once. On a computer you can also right-drag for arrows or right-click for circles. Choose green, blue, red or gold. Markings belong to the current position. A move clears them.</p>
+<p>Coach → New exercise. Add chapter, title and instructions. Study displays the markings. Mate lets the student play against Stockfish within a move limit. Find a move accepts one exact answer like g6g7 or a7a8q. For a drawing, draw the correct shapes first. Students must reproduce the same colours, shapes and directions. Publish exercise shares it with all eligible accounts. Share board sends a snapshot students can open from Lessons. Share it again after changes. Deleting an exercise deletes its scores.</p></section>
+<section><h2>If the site feels slow</h2>
+<p>Use Low power for shorter engine searches and slower updates. Member games OFF blocks new games and pauses existing ones. Stockfish OFF also stops engine challenges. Class only allows assigned lessons including mate practice if Stockfish is enabled. Pause all closes student activities. Use Normal to resume. Engine practice during a multiplayer pause can affect fair play. For a competition use Pause all to disable both together. The storage indicator estimates the size of compact JSON. The database counts formatting too. Leave extra space. Clients learn changes on their next successful refresh, generally within 3–10 seconds in a visible tab. Previously downloaded software cannot be recalled.</p>
+<p>Hours use Taiwan time. Days 1234567 mean Monday to Sunday. Equal start and end means all day. Family permissions can restrict each family's engine and member games. Change Max boards to limit new rooms. Live boards → Refresh list to check current games. Waiting codes expire after five minutes. Games time out after 24 hours of inactivity, including pauses. Use ↓ PGN to keep a game.</p></section>
+<section><h2>Rollback</h2><p>Use Pause all first if possible. Open Vercel → Deployments and restore the working deployment recorded in step 2. Revert only the upload commit in GitHub so the next build stays on V6. Leave the Studio table intact. Rolling back the website alone does not reverse the database function update. For an old Studio installation, have your database administrator restore the previous function from the backup before resuming Studio. Keep old deployments protected. Remove STUDIO_KEY from the project if retiring Studio. Keep the database backup private.</p>
+<p>If setup fails, check the project, key, deployment and V6 family link. Share the error text only, without member information, credentials or API keys.</p></section>
+<script>async function copyBox(b){let t=b.nextElementSibling;t.focus();t.select();try{await navigator.clipboard.writeText(t.value);b.textContent='Copied ✓'}catch{b.textContent=document.execCommand('copy')?'Copied ✓':'Press Command + C now'}}</script></html>
