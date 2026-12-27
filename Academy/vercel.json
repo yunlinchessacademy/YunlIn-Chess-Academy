@@ -29,6 +29,15 @@
   "functions": {
     "api/studio.js": {
       "includeFiles": "studio/engine.gz"
+    },
+    "api/renew.js": {
+      "maxDuration": 60
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/renew",
+      "schedule": "0 11 * * *"
+    }
+  ]
 }

@@ -48,7 +48,7 @@ function render(){
  el('undo').disabled=!stack.length
  for(let id of ['hint','analyse'])el(id).disabled=end||busy||ai()||broken
  el('retry').hidden=!broken
- el('status').textContent=broken?tr('Offline','無法載入'):busy?tr('Thinking…','思考中…'):url?tr('Ready · 8.0','就緒 · 8.0'):tr('Practice · 8.0','練習 · 8.0')
+ el('status').textContent=broken?tr('Offline','無法載入'):busy?tr('Thinking…','思考中…'):url?tr('Ready · 9.0','就緒 · 9.0'):tr('Practice · 9.0','練習 · 9.0')
  decorate()
 }
 function tap(s){if(intercept(s))return
@@ -63,7 +63,7 @@ function tap(s){if(intercept(s))return
  el('promo').showModal()
 }
 const uci=m=>m.from+m.to+(m.promotion||'')
-function play(m){if(!data||locked)return;if(liveMove(m))return;best8='';art=[];let move=game.move(m);if(!move)return fail();stack.push(move);if(!finishTask())refresh()}
+function play(m){if(!data||locked)return;if(liveMove(m))return;best8='';art=[];let move=game.move(m);if(!move)return fail();stack.push(move);if(!finishTask()){refresh();if(typeof queue9==='function')queue9()}}
 let generation=0;function stop(){generation++;clearTimeout(timeout);worker?.terminate();worker=null;busy=false}
 function fail(reason){
  stop();release();broken=true

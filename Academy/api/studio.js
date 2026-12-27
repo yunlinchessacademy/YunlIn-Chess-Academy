@@ -24,6 +24,13 @@ module.exports=async function handler(req,res){
   for(let n=0;n<4;n++){
    const ctx=await rpc({})
    if(ctx.version!==7)return error(503,'Run Studio 7 database setup first.')
+   if(q.action==='ask'&&!ctx.admin&&ctx.profiles?.[ctx.me]){
+    const sid=q.student||Object.keys(ctx.profiles[ctx.me])[0]
+    if(!Object.hasOwn(ctx.profiles[ctx.me],sid))return error(403,'Choose your own profile')
+    const extra=await require('../studio/nine').db(Authorization,'get',{sid})
+    if(!extra.children.length)return error(403,'Sign in again')
+    ctx.daily9=extra.doc.limits?.daily??extra.settings.daily
+   }
    let result
    try{result=run(ctx,q)}catch(e){return error(409,e.name==='Error'?e.message:'Invalid request')}
    if(result.engine){

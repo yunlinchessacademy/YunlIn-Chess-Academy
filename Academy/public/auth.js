@@ -37,4 +37,10 @@ if(typeof document!=='undefined'&&document.addEventListener&&typeof location!=='
  }
  for(let event of ['pointerdown','keydown','touchstart','focus'])window.addEventListener(event,active6,true)
  setInterval(()=>{if(Date.now()-last>=limit)active6()},5000)
+ async function checkSession9(){
+  if(document.hidden||!getSession())return
+  try{if(await rpc('role')==='blocked'){sessionStorage.removeItem('yca');document.body.replaceChildren();location.replace('/')}}catch{}
+ }
+ document.addEventListener('visibilitychange',checkSession9)
+ setInterval(checkSession9,60000)
 }

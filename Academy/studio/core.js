@@ -115,7 +115,7 @@ function run(ctx,q,now=Date.now()){
   check(plan.master&&titles.includes(q.tool)&&plan[q.tool]&&rights(me).study&&!noHelp()&&c.mode!=='class'&&plan.mode!=='assessment','AI is off for this activity')
   check(!room?.b,'Finish your game before using AI')
   check(admin||(plan.student&&titles.indexOf(q.tool)<4&&s.rules[me]?.ai!==false),'Coach approval needed')
-  check(ledger.count<plan.monthly&&(ledger.calls[owner]||0)<plan.daily,'AI request limit reached')
+  check(ledger.count<plan.monthly&&(ledger.calls[owner]||0)<(ctx.daily9??plan.daily),'AI request limit reached')
   check(typeof q.fen==='string'&&q.fen.length<=120&&valid(q.fen),'Choose a valid board')
   const board=new Chess(q.fen)
   let facts={task:q.tool,language:q.zh?'Traditional Chinese':'simple English',position:q.fen,turn:board.turn(),legal:board.moves().slice(0,36)}

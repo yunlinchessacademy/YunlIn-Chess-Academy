@@ -118,7 +118,7 @@ function paint(full){
  if(key==='coach'&&!admin||key==='free'&&!admin&&c.mode==='class')continue
  btn(bar,title,()=>openPage(key),page===key?'on':'')
  }
- if(data.profiles&&Object.keys(data.profiles).length&&page==='study'){
+ if(data.profiles&&Object.keys(data.profiles).length&&['free','study'].includes(page)){
  let picker=select(bar,data.profiles,profile,v=>{if(pending){picker.value=profile;return}profile=v;release();lesson=null;locked=false;feedback='';el('mode').value='both';reset(new Chess());panel.replaceChildren();update('sync').then(()=>{if(data)paint(true)})})
  picker.setAttribute('aria-label','Student');picker.style.width='auto'
  }
@@ -130,7 +130,7 @@ function paint(full){
  say([paused?tr('Studio paused','教室暫停'):'',zh?c.noteZh||c.note:c.note||c.noteZh,page==='free'&&!perm.engine?tr('Stockfish paused · practice board only','引擎暫停 · 自由練習'):'',r&&page!=='live'?tr('Return to Member game','返回會員對戰'):''].filter(Boolean).join(' · '))
  if(full){panel.replaceChildren()
  if(page==='coach')coachPanel()
- if(page==='free')practice8(panel)
+ if(page==='free'){practice8(panel);if(typeof archive9==='function')archive9(panel)}
  if(page==='live')livePanel()
  if(page==='study')studyPanel()
  }
@@ -156,6 +156,14 @@ function livePanel(){
  for(let item of data.history){
  if(item.id===match&&stamp!==item.id+'-'+item.moves.length)replay(item)
  btn(panel,item.id+' · '+item.result,()=>{replay(item);paint(true)})
+ if(!sim&&profile&&typeof cloud9==='function'&&item.moves.length)btn(panel,tr('Archive game','儲存棋局'),async()=>{
+  try{
+   const sid=profile,x=await cloud9({action:'get',sid}),g=new Chess(),fen=g.fen()
+   const moves=item.moves.map(u=>g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]}).san)
+   await cloud9({action:'save',sid,rev:x.rev,register:x.register,kind:'games',file:{name:'Match '+item.id+' '+item.result,fen,moves,art:[]}})
+   say(tr('Saved in Practice → My saved boards','已儲存至我的棋盤'))
+  }catch(e){say(e.message)}
+ })
  }
  return
  }
@@ -284,13 +292,13 @@ function tools(){
  let b=btn(box,'',()=>{inkColor=c;tools()},'swatch'+(inkColor===c?' on':''))
  b.style.background=color;b.title=c;b.setAttribute('aria-label',c)
  }
- btn(box,'↶',()=>{art.pop();anchor='';render()})
- btn(box,tr('Clear','清除'),()=>{art=[];anchor='';render()})
+ btn(box,'↶',()=>{art.pop();anchor='';render();if(typeof queue9==='function')queue9()})
+ btn(box,tr('Clear','清除'),()=>{art=[];anchor='';render();if(typeof queue9==='function')queue9()})
  node('small',box,anchor?anchor+' → …':tr('Arrow · tap start then end','箭頭 · 點起點再點終點'))
 }
 function mark(a,b,t){
  if(art.length<50)art.push({a,b,t,c:inkColor})
- anchor='';tools();render()
+ anchor='';tools();render();if(typeof queue9==='function')queue9()
 }
 function intercept(s){
  if(!data||locked||document.hidden)return true
