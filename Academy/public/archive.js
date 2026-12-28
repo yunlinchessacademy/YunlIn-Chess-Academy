@@ -54,4 +54,5 @@ function archive9(p){
  btn(box,tr('Save study','儲存研習'),()=>load('studies'))
  btn(box,tr('Show saved boards','查看棋盤'),()=>load())
  box.ontoggle=()=>{if(box.open)load()}
+ if(location.hash==='#library'){box.open=true;box.scrollIntoView({block:'center'})}
 }

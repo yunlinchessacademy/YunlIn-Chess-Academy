@@ -12,7 +12,7 @@ module.exports=async function handler(req,res){
  const q=req.body
  const aiReady=!!(process.env.OPENAI_API_KEY&&process.env.OPENAI_MODEL)
  if(q?.action==='ask'&&!aiReady)return error(503,'Connect the AI provider in Vercel first.')
- if(!q||typeof q.action!=='string'||JSON.stringify(q).length>16000)return error(400,'Request too large')
+ if(!q||typeof q.action!=='string'||JSON.stringify(q).length>(q.action==='class10'&&q.op==='save'?50000:16000))return error(400,'Request too large')
  async function rpc(body){
   const r=await fetch(base.replace(/\/$/,'')+'/rest/v1/rpc/yca_studio_bridge',{method:'POST',headers:{apikey,Authorization,'Content-Type':'application/json'},body:JSON.stringify({secret_key,...body}),signal:AbortSignal.timeout(8000)})
   if(!r.ok){let msg=(await r.json().catch(()=>({}))).message

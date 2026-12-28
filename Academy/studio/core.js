@@ -111,6 +111,13 @@ function run(ctx,q,now=Date.now()){
   }
   arr.splice(1,0,arr.pop());e.round++;log('Round '+e.round)
  }
+ if(a==='class10'){
+  const perm={...rights(me),hints:c.hints}
+  if(room?.b){perm.engine=false;perm.study=false}
+  if(c.mode==='class')perm.engine=false
+  const result10=require('../public/course10')({Chess,valid,admin,student,owner,profiles,people:admin?ctx.profiles||{}:{},id,s,now,perm,assessment:plan.mode==='assessment',active:admin||Object.hasOwn(roster,me),teacher:log,live:!!room?.b},q)
+  return {...result10,save:save||result10.save}
+ }
  if(a==='ask'){
   check(plan.master&&titles.includes(q.tool)&&plan[q.tool]&&rights(me).study&&!noHelp()&&c.mode!=='class'&&plan.mode!=='assessment','AI is off for this activity')
   check(!room?.b,'Finish your game before using AI')

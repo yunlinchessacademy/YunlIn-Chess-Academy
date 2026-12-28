@@ -184,6 +184,7 @@ function liveMove(m){
  return true
 }
 function studyPanel(){
+ if(!sim)btn(panel,tr('Interactive lessons','互動課程'),()=>location.href='/classroom.html#lessons','gold')
  if(!lesson)studyShelf8(panel)
  const b=data.broadcast
  if(b)btn(panel,tr('Load classroom board','載入示範棋盤'),()=>{openPage('study');reset(new Chess(b.fen));art=b.art.slice();render();feedback=b.note;render()},'gold')
@@ -213,6 +214,7 @@ function finishTask(){
  update('submit',{id:lesson.id,moves:stack.map(uci),move:uci(stack[0])});return true
 }
 function coachPanel(){
+ if(!sim)btn(panel,'Teacher desk · Interactive lessons',()=>location.href='/classroom.html#teacher','gold')
  const c=data.config,serial=data.serial
  const save=(patch)=>update('config',{serial,config:{...c,...patch}})
  node('h2',panel,tr('Play controls','對局管理'))
