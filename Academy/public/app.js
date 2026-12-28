@@ -218,7 +218,7 @@ if(['access_token','reset','error','error_description'].some(k=>h.has(k))){
 history.replaceState(null,'',location.pathname);sessionStorage.removeItem('yca')
 if(h.get('reset')||(h.get('type')==='recovery'&&h.get('access_token')))reset(h.get('reset'),h.get('access_token'))
 else feedback(h.has('error')||h.has('error_description')?t('連結失效，請重新申請。','Link expired. Request a fresh link.'):t('電子郵件已確認，請登入。','Email confirmed. Please sign in.'))}
-await loadSite();if(role==='verify'||location.hash==='#security6'&&staff())return security6();if(location.hash==='#edit-site'&&staff())await editor()}
+await loadSite();if(role==='verify'||location.hash==='#security6'&&staff())return security6();if(location.hash==='#inbox11'&&role!=='guest')return inbox();if(location.hash==='#edit-site'&&staff())await editor()}
 
 let pi=0,tab='Pages',device='Desktop',view='Draft',publishing=false,toastTimer
 const demo=!!window.demoAssets

@@ -16,13 +16,51 @@ function course10(env,q){
   if(save)must(new TextEncoder().encode(JSON.stringify(box)).length<=540000,'Classroom storage full. Export and remove unused drafts.')
   return {out:data,save}
  }
- const available=l=>l.published&&(!l.target||l.target===owner)&&(!l.from||l.from<=now)
+ const policy=box.policy||{},groups=box.groups||{},exceptions=box.unlocks||{}
+ const members=()=>Object.entries(people||{}).flatMap(([u,p])=>Object.keys(p).map(k=>u+'/'+k))
+ const access=policy[owner]||{}
+ const audience=l=>!l.target||(l.target.startsWith('@')?groups[l.target.slice(1)]?.users.includes(owner):l.target===owner)
+ const available=l=>l.published&&access[l.category]!==false&&audience(l)&&(!l.from||l.from<=now)
+ const unlocked=l=>!l.requires||!!scores(box.lessons.find(a=>a.id===l.requires)||{} )[owner]?.finished||exceptions[l.id]?.includes(owner)
+ 
+ 
  const scores=l=>box.results[l.id]||{}
  const record=l=>scores(l)[owner]||{i:0,trail:[],wrong:0,hints:0,attempts:0,round:0}
- const summary=l=>({id:l.id,name:l.name,chapter:l.chapter,category:l.category,level:l.level,fen:l.steps[0].fen,count:l.steps.length,progress:record(l),due:l.due,live:l.id===box.live})
- const list=()=>({admin,profiles,student,perm,live,revision:box.revision,lessons:perm.study&&!live?box.lessons.filter(available).map(summary):[],...(admin?{people,library:box.lessons,scores:box.results,broadcast:box.live,bytes:new TextEncoder().encode(JSON.stringify(box)).length}:{})})
+ const summary=l=>({locked:!unlocked(l),id:l.id,name:l.name,chapter:l.chapter,category:l.category,level:l.level,fen:unlocked(l)?l.steps[0].fen:undefined,count:l.steps.length,progress:record(l),due:l.due,live:l.id===box.live})
+ const list=()=>({admin,profiles,student,perm,live,allowed:{Lesson:access.Lesson!==false,Exercise:access.Exercise!==false,Homework:access.Homework!==false},revision:box.revision,lessons:perm.study&&!live?box.lessons.filter(available).map(summary):[],...(admin?{people,policy,groups,exceptions,library:box.lessons,scores:box.results,broadcast:box.live,bytes:new TextEncoder().encode(JSON.stringify(box)).length}:{})})
  const l=box.lessons.find(x=>x.id===q.id)
  if(q.op==='list')return out(list())
+ if(['group','policy','bulk','unlock'].includes(q.op)){
+  must(admin&&box.revision===q.revision,'Teacher only or library changed. Refresh.')
+  const users=members()
+  if(q.op==='group'){
+   const name=text(q.name,54)
+   must(name&&Array.isArray(q.users)&&q.users.every(x=>users.includes(x))&&(!q.group||Object.hasOwn(groups,q.group)),'Choose a valid group and students')
+   const key=q.group||id()
+   groups[key]={name,users:[...new Set(q.users)]};box.groups=groups
+  }else if(q.op==='policy'){
+   must(users.includes(q.profile),'Choose an active profile')
+   const keys=['Lesson','Homework','Exercise','hints','ai','engine','online','study']
+   const clean=Object.fromEntries(keys.map(k=>[k,q.permissions[k]!==false]))
+   policy[q.profile]=clean;box.policy=policy
+  }else if(q.op==='unlock'){
+   must(l&&users.includes(q.profile))
+   const list=exceptions[l.id]||[]
+   exceptions[l.id]=list.includes(q.profile)?list.filter(x=>x!==q.profile):[...list,q.profile]
+   box.unlocks=exceptions
+  }else{
+   must(Array.isArray(q.ids)&&q.ids.length&&q.ids.every(i=>box.lessons.some(a=>a.id===i)),'Choose lessons')
+   must(['assign','archive','publish','folder'].includes(q.do))
+   if(q.do==='assign')must(q.target===''||users.includes(q.target)||Object.keys(groups).some(i=>'@'+i===q.target),'Unknown audience')
+   for(const a of box.lessons.filter(x=>q.ids.includes(x.id))){
+    if(q.do==='assign')a.target=q.target
+    if(q.do==='folder')a.chapter=text(q.folder,70)
+    if(q.do==='archive'){a.published=false;if(box.live===a.id)delete box.live}
+    if(q.do==='publish')a.published=true
+   }
+  }
+  box.revision++;teacher('Classroom · '+q.op+' '+(q.do||''));return out(list(),true)
+ }
  if(['save','show','archive','drop'].includes(q.op)){
   must(admin,'Teacher only');must(q.revision===box.revision,'The library changed. Refresh before editing.')
   if(q.op==='save'){
@@ -31,9 +69,12 @@ function course10(env,q){
    must(!l||!Object.keys(scores(l)).length,'Students have started. Duplicate this lesson to change it.')
    must(l||box.lessons.length<100,'100 lesson limit')
    must(['Lesson','Exercise','Homework'].includes(d.category))
-   must(!d.target||Object.entries(people).some(([u,p])=>Object.keys(p).some(k=>u+'/'+k===d.target)),'Choose an active student')
+   must(!d.target||Object.keys(groups).some(i=>d.target==="@"+i)||Object.entries(people).some(([u,p])=>Object.keys(p).some(k=>u+'/'+k===d.target)),'Choose an active student')
    const lesson={id:l?.id||id(),published:d.published===true,target:d.target||'',name:text(d.name,90),chapter:text(d.chapter,70),level:text(d.level,40),category:d.category,exam:!!d.exam,from:Number(d.from)||0,due:Number(d.due)||0,steps:[]}
    must(lesson.name&&Array.isArray(d.steps)&&d.steps.length&&d.steps.length<=24,'Name the lesson and add 1–24 steps.')
+   lesson.requires=d.requires||''
+   let chain=lesson.requires,seen=new Set([lesson.id])
+   while(chain){let prev=box.lessons.find(a=>a.id===chain);must(prev&&!seen.has(chain),'Choose a prerequisite without a loop');seen.add(chain);chain=prev.requires}
    must(!lesson.due||lesson.from<=lesson.due,'Check release and due dates.')
    for(const x of d.steps){
     let t={type:x.type,fen:text(x.fen,120),prompt:text(x.prompt,400),hint:text(x.hint,240),feedback:text(x.feedback,240)}
@@ -66,13 +107,13 @@ function course10(env,q){
    if(!lesson.published&&box.live===lesson.id)delete box.live
   }else{
    must(l)
-   if(q.op==='drop'){must(!l.published&&!Object.keys(scores(l)).length,'Only unattempted drafts can be deleted');box.lessons=box.lessons.filter(x=>x!==l)}
+   if(q.op==='drop'){must(!box.lessons.some(a=>a.requires===l.id),'Remove the prerequisite first');must(!l.published&&!Object.keys(scores(l)).length,'Only unattempted drafts can be deleted');box.lessons=box.lessons.filter(x=>x!==l)}
    if(q.op==='archive'){l.published=!l.published;if(!l.published&&box.live===l.id)delete box.live}
    if(q.op==='show'){must(l.published,'Publish first');box.live=box.live===l.id?'':l.id}
   }
   box.revision++;teacher('Classroom · '+q.op);return out(list(),true)
  }
- must(active&&perm.study&&!live&&l&&available(l),'This lesson is unavailable. Return to My lessons.')
+ must(active&&perm.study&&!live&&l&&available(l)&&unlocked(l),'This lesson is unavailable. Return to My lessons.')
  let r=record(l),t=l.steps[r.i],exam=assessment||l.exam
  const response=(save=false,message='',ok=false)=>{
   const step=l.steps[r.i]
@@ -82,11 +123,12 @@ function course10(env,q){
   }
   return out({...summary(l),step:view,message,ok,exam},save)
  }
+ if(t?.type==='mate'&&t.reply==='stockfish'&&t.limit>1)must(perm.engine,'This challenge needs Stockfish. Ask your teacher to enable it.')
  if(q.op==='open')return response()
  must(q.i===r.i&&q.round===r.round&&q.attempts===r.attempts,'Progress changed. Reopen the lesson.')
  if(q.op==='again'){
   must(!t&&!exam,'Already submitted')
-  r={i:0,trail:[],wrong:0,hints:0,attempts:0,round:r.round+1,best:r.best};return response(true)
+  r={i:0,trail:[],wrong:0,hints:0,attempts:0,round:r.round+1,best:r.best,finished:r.finished};return response(true)
  }
  must(t,'Finished')
  if(q.op==='hint'){must(!exam&&perm.hints&&t.hint);r.hints++;return response(true,t.hint)}

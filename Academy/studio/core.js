@@ -32,9 +32,11 @@ function run(ctx,q,now=Date.now()){
  s.ratings??={}
  let c={...defaults,...s.config},save=false
  function log(label){s.log.unshift({label,at:now,actor:me});s.log.length=Math.min(40,s.log.length);s.serial++;save=true}
+ const child11=s.class10?.policy?.[owner]||{}
+ const shared11=(uid,key)=>Object.entries(s.class10?.policy||{}).some(([k,d])=>k.startsWith(uid+'/')&&d[key]===false)
  function rights(uid){
  let per=s.rules[uid]||{},open=c.enabled&&c.mode!=='stop'&&hours(c,now)&&Object.hasOwn(roster,uid)
- return {online:open&&c.mode!=='class'&&c.online&&per.online!==false,engine:open&&c.engine&&per.engine!==false,study:open&&c.study}
+ return {online:open&&!shared11(uid,'online')&&c.mode!=='class'&&c.online&&per.online!==false,engine:open&&!shared11(uid,"engine")&&c.engine&&per.engine!==false,study:open&&c.study&&(uid!==me||child11.study!==false)}
  }
  let active=r=>!r.result&&now-r.at<(r.b?86400000:300000)
  let own=r=>r.w===me||r.b===me
@@ -112,7 +114,7 @@ function run(ctx,q,now=Date.now()){
   arr.splice(1,0,arr.pop());e.round++;log('Round '+e.round)
  }
  if(a==='class10'){
-  const perm={...rights(me),hints:c.hints}
+  const perm={...rights(me),hints:c.hints&&child11.hints!==false}
   if(room?.b){perm.engine=false;perm.study=false}
   if(c.mode==='class')perm.engine=false
   const result10=require('../public/course10')({Chess,valid,admin,student,owner,profiles,people:admin?ctx.profiles||{}:{},id,s,now,perm,assessment:plan.mode==='assessment',active:admin||Object.hasOwn(roster,me),teacher:log,live:!!room?.b},q)
@@ -121,7 +123,7 @@ function run(ctx,q,now=Date.now()){
  if(a==='ask'){
   check(plan.master&&titles.includes(q.tool)&&plan[q.tool]&&rights(me).study&&!noHelp()&&c.mode!=='class'&&plan.mode!=='assessment','AI is off for this activity')
   check(!room?.b,'Finish your game before using AI')
-  check(admin||(plan.student&&titles.indexOf(q.tool)<4&&s.rules[me]?.ai!==false),'Coach approval needed')
+  check(admin||(child11.ai!==false&&plan.student&&titles.indexOf(q.tool)<4&&s.rules[me]?.ai!==false),'Coach approval needed')
   check(ledger.count<plan.monthly&&(ledger.calls[owner]||0)<(ctx.daily9??plan.daily),'AI request limit reached')
   check(typeof q.fen==='string'&&q.fen.length<=120&&valid(q.fen),'Choose a valid board')
   const board=new Chess(q.fen)
@@ -264,7 +266,7 @@ function run(ctx,q,now=Date.now()){
  const cup=e&&(admin||e.players.includes(me))?{title:e.title,round:e.round,total:e.order.length-1,standing:e.players.map((u,i)=>({label:admin?roster[u]||'Inactive':'P'+(i+1),self:u===me,points:e.totals[u]})).sort((a,b)=>b.points-a.points),ready:e.pairs.every(p=>p.result)}:null
  function view(r){return {names:admin?[roster[r.w]||'Inactive',roster[r.b]||'…'].join(' vs '):undefined,clock:remaining(r),timeout:r.timeout,competition:!!r.event,id:r.id,side:r.w===me?'w':r.b===me?'b':'watch',joined:!!r.b,moves:r.moves,paused:!can(r),manual:!!r.pause,offer:!r.offer?'':r.offer===me?'mine':'theirs',result:r.result||'',at:r.at}}
  const teaching=Object.fromEntries(Object.entries(plan).filter(([k])=>admin||!k.endsWith('Prompt')))
- const out={teaching,aiAllowed:admin||(plan.student&&s.rules[me]?.ai!==false),profiles,student,cup,rating:s.ratings[me]??1000,admin,perm,config:c,open:hours(c,now),serial:s.serial,room:room?view(room):null,
+ const out={teaching,aiAllowed:admin||(child11.ai!==false&&plan.student&&s.rules[me]?.ai!==false),profiles,student,cup,rating:s.ratings[me]??1000,admin,perm,config:c,open:hours(c,now),serial:s.serial,room:room?view(room):null,
  history:s.rooms.filter(r=>own(r)&&r.result).sort((x,y)=>y.at-x.at).slice(0,5).map(view),
  lessons:perm.study||admin?s.lessons.filter(l=>admin||eligible(l)).map(({answer,forStudent,...l})=>({...l,...(admin?{answer,forStudent}:{}),assigned:!!forStudent,art:l.goal==='drawing'&&!admin?[]:l.art,score:s.scores[l.id]?.[owner]})):[],
  broadcast:perm.study?s.broadcast:null}
