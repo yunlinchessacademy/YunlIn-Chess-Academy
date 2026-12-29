@@ -192,21 +192,29 @@ try{
  let c=await auth(base+'/challenge',{},token)
  let result=await auth(base+'/verify',{challenge_id:c.id,code:f.code},token)
  if(!result.user)result.user=u
- await remember(result);location.replace(await rpc('role')==='admin'?'/coach.html':'/')
+ await remember(result);await loginRecord121();location.replace(await rpc('role')==='admin'?'/coach.html':'/')
  })
 }catch(err){feedback(err.message)}}
 
+async function loginRecord121(){
+ try{
+ const browser=localStorage.ycaBrowser121||crypto.randomUUID()
+ localStorage.ycaBrowser121=browser
+ await fetch('/api/desk',{method:'POST',headers:{Authorization:'Bearer '+await access(),'Content-Type':'application/json'},body:JSON.stringify({op:'login',browser}),signal:AbortSignal.timeout(4500)})
+ }catch{}
+}
 function account(mode='login'){
 if(getSession()){
 if(role==='guest'){location.assign('/desk.html');return}
 modal(t('我的帳戶','My account'),'<p>'+e(getSession().email)+'</p><nav style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0"><a class="btn" href="/desk.html">'+t('會員中心','My dashboard')+'</a><a class="btn" href="/family.html">'+t('續課與學習報告','Renewals & reports')+'</a><a class="btn" href="/chess.html">'+t('下棋','Play chess')+'</a><a class="btn" href="/classroom.html#lessons">'+t('我的課程','My lessons')+'</a><a class="btn" href="/chess.html#live">'+t('會員對戰與比賽','Member games & cups')+'</a></nav><div class=actions>'+button(t('家庭專區','My family'),'myFamily()','')+button(t('收件匣','Inbox'),'inbox()','')+(role==='member'?button(t('報名與申請','Request desk'),'application6()'):'')+((staff()||role==='verify')?button('Authenticator','security6()'):'')+(role==='admin'?button('Send message','sendMail()')+'<a href="coach.html">Manage academy</a>':'')+(staff()?button('Admin panel','dlg.close();editor()'):'')+button(t('登出','Sign out'),'signout()','dark')+'</div>');return}
+if(mode==='signup')return location.assign('/desk.html#register')
 if(mode==='resend')return modal(t('重寄驗證信','Resend verification'),'<label>Email<input type=email name=email required></label>',t('寄出','Send'),async f=>{await auth('resend',{type:'signup',email:f.email});feedback(t('請查看信箱','Check your inbox if verification is pending.'))})
 let forgot=mode==='forgot',signup=mode==='signup',title=forgot?t('忘記密碼','Forgot password'):signup?t('建立帳戶','Create account'):t('會員登入','Sign in')
 modal(title,'<label>'+t('電子郵件','Email')+'<input name=email type=email required autocomplete=email></label>'+(forgot?'<p>'+t('我們會將重設連結寄到您的信箱。','We’ll email a password reset link.')+'</p>':'<label>'+t('密碼','Password')+(signup?' (12+)':'')+'<input name=password type=password '+(signup?'minlength=12 autocomplete=new-password':'autocomplete=current-password')+' required></label>')+'<div class=actions>'+(signup?'<label>'+t('確認密碼','Confirm password')+'<input type=password required name=repeat autocomplete=new-password></label><p>'+t('驗證信箱後，填寫家庭資料，等待審核。','Verify your email, then complete your family application for approval.')+'</p>':'')+(mode==='login'?'<label><input style="width:auto" type=checkbox name=stay> '+t('私人裝置記住登入（閒置15分鐘後登出）','Remember on a private device (15 min idle limit)')+'</label>'+button(t('忘記密碼？','Forgot password?'),"account('forgot')")+button(t('註冊','Register'),"account('signup')")+button(t('重寄驗證信','Resend verification'),"account('resend')"):button(t('返回登入','Back to sign in'),"account()"))+'</div>',forgot?t('寄送連結','Send reset link'):title,async f=>{
 if(forgot){await auth('recover',{email:f.email});feedback(t('如果帳戶存在，請查收電子郵件與垃圾郵件。','If the account exists, check your email and spam folder.'));return}
 if(signup&&f.password!==f.repeat)throw Error(t('密碼不一致','Passwords do not match'))
-let a=await auth(signup?'signup':'token?grant_type=password',{email:f.email,password:f.password})
-if(a.access_token){await remember(a,!!f.stay);let r=await rpc('role');let next=sessionStorage.getItem('next12');sessionStorage.removeItem('next12');location.replace(r==='verify'?'/#security6':r==='admin'?'/coach.html':r==='designer'?'/':r==='member'&&/^\/(chess|family|classroom|desk)\.html(#[a-z0-9-]*)?$/i.test(next)?next:'/desk.html')}else feedback(t('請先點選電子郵件中的確認連結，再登入。','Confirm the email link, then sign in.'))})}
+let a=await auth('token?grant_type=password',{email:f.email,password:f.password})
+if(a.access_token){await remember(a,!!f.stay);let r=await rpc('role');if(['guest','member','admin'].includes(r))await loginRecord121();let next=sessionStorage.getItem('next12');sessionStorage.removeItem('next12');location.replace(r==='verify'?'/#security6':r==='admin'?'/coach.html':r==='designer'?'/':r==='member'&&/^\/(chess|family|classroom|desk)\.html(#[a-z0-9-]*)?$/i.test(next)?next:'/desk.html')}else feedback(t('請先點選電子郵件中的確認連結，再登入。','Confirm the email link, then sign in.'))})}
 async function inbox(mark=null){try{let a=await rpc('inbox',{mark});modal(t('收件匣','Inbox'),a.length?a.map(m=>'<article><strong>'+e(m.subject)+'</strong><br><small>'+e(new Date(m.sent).toLocaleString())+'</small><p>'+e(m.body)+'</p>'+(m.opened?'':button(t('標為已讀','Mark read'),'inbox('+Number(m.id)+')'))+'</article>').join(''):'<p>'+t('目前沒有訊息。','No messages yet.')+'</p>')}catch(err){alert(err.message)}}
 function sendMail(){modal('New website message','<label>Confirmed member email<input type=email name=address required></label><label>Subject<input name=title maxlength=160 required></label><label>Message<textarea name=message rows=6 maxlength=5000 required></textarea></label><small>Delivered inside this website only.</small>','Send to inbox',async f=>{if(!confirm('Send to '+f.address+'?'))return;await rpc('send',f);modal('Delivered','<p>Message saved to the member inbox.</p>')})}
 function reset(hash,token){
@@ -217,6 +225,18 @@ if(!token)throw Error(t('請重新申請重設連結。','Request a new reset li
 await auth('user',{password:f.p},token,'PUT')
 await auth('logout',null,token).catch(()=>{});token=null;await clear12();feedback(t('密碼已更新，請重新登入。','Password updated. Sign in again.'))})}
 async function boot(){let h=new URLSearchParams(location.hash.slice(1))
+if(h.has('activate')){
+ const key=h.get('activate')
+ history.replaceState(null,'',location.pathname)
+ await loadSite()
+ if(getSession())return feedback(t('請先登出，再重新開啟驗證連結。','Sign out first, then open the verification link again.'))
+ return modal(t('啟用學院帳戶','Activate Academy account'),'<p>'+t('請僅驗證您本人申請的帳戶。驗證後將通知教練。','Only activate an account you requested. Your coach will be notified after verification.')+'</p>',t('啟用我的帳戶','Activate my account'),async()=>{
+ const result=await auth('verify',{type:'email',token_hash:key})
+ if(!result?.access_token||!result?.refresh_token)throw Error('Please sign in. 請登入。')
+ await remember(result)
+ location.replace('/desk.html#verified')
+ })
+}
 if(['access_token','reset','error','error_description'].some(k=>h.has(k))){
 history.replaceState(null,'',location.pathname);await clear12()
 if(h.get('type')==='signup'&&h.get('access_token')&&h.get('refresh_token')){

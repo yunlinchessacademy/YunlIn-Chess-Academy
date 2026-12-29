@@ -1,4 +1,5 @@
 const cfg=window.YCA||{},authURL=cfg.url+'/auth/v1/'
+try{sessionStorage.removeItem('yca')}catch{}
 const marker12='academy12'
 function getSession(){
  try{return JSON.parse(localStorage.getItem(marker12))||null}catch{return null}

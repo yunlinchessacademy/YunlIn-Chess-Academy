@@ -53,7 +53,7 @@ page=n;if(n===4)student=id||data.students[0]?.id;if(n===3)lesson=id||upcoming()[
 names[1]='Members';names[3]='Attendance & marks';names[7]='Payments';names[14]='Family access';names[15]='Reports & expenses'
 names[16]='Requests & orders';names[17]='Website visits';names[18]='Security & history';names[19]='Lesson release'
 let desk6={},simple6=false,days6=7
-function quick6(){return '<div class="row wrap strip6"><a href="desk.html" class=gold>Applications & messages</a>'+btn(simple6?'Show all tools':'Simple menu','simple6=!simple6;draw()','outline')+btn('Find member','showMembers();document.querySelector(".body input")?.focus()','outline')+btn('Review lessons','go(19)','outline')+btn('New requests · '+(desk6.requests||[]).filter(x=>x.state==='New').length,'go(16)','outline')+'</div>'}
+function quick6(){return '<div class="row wrap strip6"><a href="desk.html" class=gold>Users &amp; registrations</a>'+btn(simple6?'Show all tools':'Simple menu','simple6=!simple6;draw()','outline')+btn('Find member','showMembers();document.querySelector(".body input")?.focus()','outline')+btn('Review lessons','go(19)','outline')+btn('New requests · '+(desk6.requests||[]).filter(x=>x.state==='New').length,'go(16)','outline')+'</div>'}
 function help6(){modal('Help · '+esc(names[page]),'<p>'+esc(({0:'Choose a number to see the matching families. Use Simple menu during class.',1:'Select a student to see credits and receipts. A contact email does not give family access.',2:'Create your lesson, skills and homework. New lessons are private until you share them.',3:'Skip leaves a student unchanged. Present uses a class. Check the absence policy under Settings. Save before leaving.',4:'Mastery counts assessed skills only. A diploma still requires every skill in the chapter.',5:'Review eligibility, issue the chapter award and print it. Choose a print style on the certificate.',6:'Save a draft. Check the linked guardian for each child before sending. Sent shows the last 100 inbox messages.',7:'A package adds credits. Collect outstanding amount adds money only. Use Void to correct errors.',14:'Verify the adult in person first. Link the confirmed account. Suspended hides this child’s record.',16:'The latest 200 requests are listed. Approving a request does not create a member, payment or order fulfilment.',17:'Views count page openings including repeats. They are approximate and exclude private pages.',18:'The export in Settings is only a working copy of management data. Use full database backups too.',19:'Share after checking all marks and feedback. To edit a locked lesson first unlock with a reason.'})[page]||'Review the information before saving. Contact the owner for access changes.')+'</p>')}
 function release6(){
 return '<section class="panel pad"><h2>Family publication</h2><p>Share homework, results and feedback together. Each linked family sees its own marks. Teaching plans stay private. Dates follow Taiwan time.</p>'+sorted().map(l=>'<div class="item wrap"><div class=grow><b>'+esc(l.title)+'</b><small>'+esc(l.group)+' · '+esc(l.date)+' · '+esc(l.release||'Draft')+' '+esc(l.releaseDate||'')+(l.locked==='Yes'?' · Locked':'')+'</small></div>'+btn('Review',"go(3,'"+l.id+"')",'outline')+btn(l.locked==='Yes'?'Unlock':'Share / lock',"share6('"+l.id+"')",'gold')+'</div>').join('')+'</section>'}
@@ -74,7 +74,7 @@ function delivery6(){return '<section class="panel pad sp">'+bar('Sent to websit
 function outbox(i){if(demo5)return alert('Practice draft saved. Delivery is disabled.');let m=data.messages[i];modal(esc(m.subject),'<p class="sp pre">'+esc(m.body)+'</p>'+m.ids.map(S).filter(Boolean).map(s=>'<div class="item wrap"><div class=grow>'+esc(s.name)+'<small>'+esc(s.guardian||'No verified link')+'</small></div>'+(s.guardian&&s.mode!=='Suspended'?btn('Send to inbox',"postMessageToMember("+i+",'"+s.id+"')",'outline'):memberAction(s,'accessForm','Check link'))+'</div>').join(''))}
 
 function draw(){
-$('aside').innerHTML='<div class=brand><img src="logo.webp" width=68 height=68 alt="Academy logo"><div>Yunlin<small>Chess Academy</small></div></div>'+(simple6?[0,1,7,3,6,8]:[0,1,7,3,14,15,9,2,19,4,5,6,16,13,17,18,8]).map(n=>(n===0?'<div class=cap>Workspace</div>':n===9?'<div class=cap>Learning</div>':n===6?'<div class=cap>Communication</div>':n===8?'<div class=grow></div>':'')+btn(names[n],'go('+n+')',page===n?'active':'',n===14?1:n===15?4:n>=16?8:n)).join('')+(demo5?btn('Reset practice','location.reload()','outline'):btn('♞ Teaching centre · 12',"location.href='/classroom.html#teacher'",'gold')+btn('Play & Coach',"location.href='/chess.html'",'outline')+btn('Website & shop',"location.href='/#edit-site'",'outline')+btn('Sign out',"signout()",'outline'))
+$('aside').innerHTML='<div class=brand><img src="logo.webp" width=68 height=68 alt="Academy logo"><div>Yunlin<small>Chess Academy</small></div></div>'+(demo5?'':btn('Users &amp; registrations',"if(!ledgerDirty||confirm('Leave without saving attendance?'))location.href='/desk.html'",'gold'))+(simple6?[0,1,7,3,6,8]:[0,1,7,3,14,15,9,2,19,4,5,6,16,13,17,18,8]).map(n=>(n===0?'<div class=cap>Workspace</div>':n===9?'<div class=cap>Learning</div>':n===6?'<div class=cap>Communication</div>':n===8?'<div class=grow></div>':'')+btn(names[n],'go('+n+')',page===n?'active':'',n===14?1:n===15?4:n>=16?8:n)).join('')+(demo5?btn('Reset practice','location.reload()','outline'):btn('♞ Teaching centre · 12',"location.href='/classroom.html#teacher'",'gold')+btn('Play & Coach',"location.href='/chess.html'",'outline')+btn('Website & shop',"location.href='/#edit-site'",'outline')+btn('Sign out',"signout()",'outline'))
 $('header').innerHTML=btn('','document.querySelector(\'aside\').classList.toggle(\'open\')','mobile',11)+'<strong class=grow>'+names[page]+'</strong>'+(demo5?'':'<a onclick="return !ledgerDirty||confirm(&quot;Leave without saving attendance?&quot;)" href="family.html" style="background:#ffcf47;padding:9px;border-radius:9px;color:#14352b;font-weight:bold">Family & renewals</a> <a href="desk.html" style="color:#13543c">Admissions</a>')+''+button5('Help','help6()')+'<span class="row large">'+ic(9)+'<small>'+fmt(today,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+'</small></span>'+btn('<span class=avatar>'+initials(data.coach)+'</span><div>'+esc(data.coach)+'<small>Head coach</small></div>','go(8)','person')
 $('.body').innerHTML=(demo5?'<div class=practice>Practice only · fictitious data · reload to reset</div>':'')+({0:home,1:roster,2:lessons,3:assess,4:passport,5:diplomas,6:messages,7:payments,8:settings5,9:lessons,13:tournaments,14:accessScreen,15:reports,16:requests6,17:visitors6,18:health6,19:release6})[page]()+ (data.sample?'<div class="sp noprint muted">Sample academy records · '+btn('Remove sample records','clearSample()','link')+'</div>':'')
 if(page===3&&L(lesson)?.locked==='Yes'&&document.querySelectorAll)document.querySelectorAll('.body table input,.body table button,.body table select,.body button').forEach(x=>x.disabled=true)
@@ -177,22 +177,46 @@ function adjust(id){
  d.adjustments.unshift({...f,id:uid(),sid:id,delta,date:today});save(d,'Credits adjusted')})
 }
 async function connect12(){
- const ref=sessionStorage.getItem('connect12');sessionStorage.removeItem('connect12')
+ const ref=sessionStorage.getItem('connect12'),mode=sessionStorage.getItem('connectMode')||'link'
+ sessionStorage.removeItem('connect12');sessionStorage.removeItem('connectMode')
  if(!ref)return
- const resp=await fetch('/api/desk',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await access()},body:JSON.stringify({op:'home'})})
- const b=(await resp.json()).apps?.[ref];if(!b||!['pending','approved','more'].includes(b.state))return
- const kids=b.profile?.children||[]
- modal('Verify family · '+esc(b.email),'<p>Check identity independently first. Linking gives the adult access to private records after approval. Choose one child at a time.</p>'+choose('Applicant child','kid',kids.map((c,i)=>[String(i),c.name]).concat([['old12','Existing profile only']]))+choose('Student record','sid',[['new12','Create new student'],...data.students.filter(s=>!s.guardian||s.guardian===b.email).map(s=>[s.id,s.name+' · '+s.group])])+input('Class group for new students','level','Beginner','text',false),async(f,d)=>{
+ const req=async payload=>{
+ const r=await fetch('/api/desk',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await access()},body:JSON.stringify(payload)})
+ const v=await r.json();if(!r.ok)throw Error(v.error);return v
+ }
+ const b=(await req({op:'home'})).apps?.[ref]
+ if(!b||!['pending','approved'].includes(b.state))return alert('Only link a pending or approved application.')
+ if(!b.legacy&&!b.receipt)return alert('Request the updated form before linking.')
+ const kids=b.profile?.children||[],trial=mode==='trial',grant=mode==='grant'
+ const matches=data.students.filter(s=>!s.guardian||s.guardian===b.email)
+ const title=trial?'Add one free class & approve':grant?'Grant temporary access & approve':'Link one student'
+ modal(title+' · '+esc(b.email),'<p>Confirm the guardian’s identity independently. Verify the student below. Approval covers this account and all linked children.</p>'+choose('Applicant child','kid',kids.map((c,i)=>[String(i),c.name]).concat([['old12','Existing profile only']]))+choose('Student record','sid',[['','Select a student or create a record'],...matches.map(s=>[s.id,s.name+' · '+s.group]),...kids.length?[['new12','Create new student']]:[]])+input('Class group for new students','level','Beginner','text',false)+(grant?input('Grant access through','until','','date'):''),async(f,d)=>{
  let student=d.students.find(z=>z.id===f.sid),kid=kids[f.kid]
+ if(grant&&(!f.until||f.until<today))return alert('Use today or a future date.')
  if(!student){
- if(!kid||!f.level.trim())return alert('Select an applicant child and group')
+ if(f.sid!=='new12'||!kid||!f.level.trim())return alert('Select a student and group')
+ if(d.students.some(z=>z.name.trim().toLowerCase()===kid.name.trim().toLowerCase())&&!confirm('A student with this name exists. Create a separate student anyway?'))return
  student={id:uid(),name:kid.name,group:f.level.trim(),family:b.profile.guardian,email:b.email,school:kid.school,chinese:'',trial:'No',emergency:'',permission:'No',photoUntil:'',notes:'',mode:'Automatic'}
  d.students.push(student)
  }
- if(!confirm('Verified guardian '+b.email+' for '+student.name+'?'))return
+ if(student.guardian&&student.guardian!==b.email||student.mode==='Suspended')return alert('Review this record in Family access first.')
+ if(trial){
+ const m=balance(student,d)
+ if(m.due!==0||m.left!==0||d.payments.some(p=>p.sid===student.id&&!p.voided)||student.until&&student.until<today)return alert('The free trial is only for new students with no existing package, balance or expired date.')
+ student.trial='Yes';student.mode='Automatic'
+ d.payments.unshift({sid:student.id,id:uid(),date:today,label:'Free trial',total:0,fee:0,count:1,method:'Other'})
+ }
+ if(grant){student.mode='Grant';student.grant=f.until}
+ if(!confirm(title+' · '+student.name+' · '+b.email+(grant?' through '+f.until:'')+'?'))return
  student.guardian=b.email
- await save(d,'Verified family link',()=>location.assign('/desk.html'))
- },'Save verified link')
+ await save(d,title,async()=>{
+ if((grant||trial)&&b.state!=='approved'){
+ try{await req({op:'decide',id:ref,state:'approved',requireLink:true,revision:b.revision,note:''})}
+ catch(e){alert('Link and access saved. Approval needs review. '+e.message)}
+ }
+ location.assign('/desk.html')
+ })
+ },title)
 }
 function accessForm(id){
  const s=S(id)

@@ -33,16 +33,77 @@ async function load(message=''){
  note(message)
 }
 function child(c={},i=0){
- return '<article class="kid"><h3>'+t('Student','學生')+' '+(i+1)+'</h3><div class="grid">'+field(t('Student name','學生姓名'),'name'+i,c.name)+field(t('Grade or age group','年級或年齡層'),'grade'+i,c.grade,true,'text',30)+field(t('Chess experience','西洋棋程度'),'level'+i,c.level,true,'text',50)+field(t('English name · optional','英文名（選填）'),'english'+i,c.english,false, 'text',80)+field(t('School · optional','學校（選填）'),'school'+i,c.school,false,'text',80)+field(t('Learning goals · optional','學習目標（選填）'),'goals'+i,c.goals,false,'text',240)+'</div>'+tick(t('Already attends the Academy','已在學院上課'),'existing'+i,c.existing)+'</article>'
+ return '<article class="kid"><h3>'+t('Student','學生')+' '+(i+1)+'</h3><div class="grid">'+field(t('Student name','學生姓名'),'name'+i,c.name)+field(t('Grade or age group','年級或年齡層'),'grade'+i,c.grade,true,'text',30)+sel(t('Chess experience','西洋棋程度'),'level'+i,levels.map(([en,cn])=>[en,t(en,cn)]),c.level)+field(t('English name · optional','英文名（選填）'),'english'+i,c.english,false, 'text',80)+field(state.form.school?t('School','學校'):t('School · optional','學校（選填）'),'school'+i,c.school,!!state.form.school,'text',80)+field(t('Learning goals · optional','學習目標（選填）'),'goals'+i,c.goals,false,'text',240)+'</div>'+sel(t('Already attends the Academy?','已在學院上課？'),'existing'+i,[['no',t('No','否')],['yes',t('Yes','是')]],c.existing?'yes':'no')+'</article>'
 }
 const labels={pending:['Waiting for coach approval','等待教練審核'],more:['More information needed','請補充資料'],approved:['Approved','已核准'],suspended:['Access suspended','暫停使用'],archived:['Archived','已封存'],rejected:['Application declined','申請未通過']}
+const registration=location.hash==='#register'
+const levels=[['Never played','從未下過棋'],['Knows the moves','了解棋子走法'],['Beginner','初學者'],['Intermediate','中級'],['Advanced','進階'],['Tournament player','有比賽經驗']]
+const area12=(title,id,value,max=1200,required=true)=>'<label>'+e(title)+'<textarea rows="3" id="'+id+'" maxlength="'+max+'" '+(required?'required':'')+'>'+e(value)+'</textarea></label>'
+async function publicForm(){
+ if(getSession())return load()
+ $('out').hidden=true
+ const r=await fetch('/api/register'),body=await r.json()
+ if(!r.ok)throw Error(body.error)
+ state={form:body.form,register:true,key:body.key}
+ tabs.innerHTML=link(t('Already registered? Sign in','已有帳號？登入'),'/#signin')
+ if(!body.form.open){page.innerHTML='<section>'+t('Registration is paused. Contact the coach.','暫停報名，請聯繫教練。')+'</section>';return}
+ enrol({})
+ if(body.key){
+ const el=document.createElement('script');el.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+ el.onload=()=>window.turnstile.render('#verification',{sitekey:body.key,size:'flexible',action:'register',language:zh?'zh-TW':'en'})
+ el.onerror=()=>note('Verification unavailable. 請重新載入。')
+ document.head.append(el)
+ }
+}
+function enrol(p){
+ const form=state.form
+ const head=state.register?'<section class="hero"><small>YUNLIN　/　'+t('FAMILY REGISTRATION','家庭註冊')+'</small><h1>'+t('Join the Academy','加入學院')+'</h1>'+t('Complete one form for your family. Verify your email, then wait for coach approval.','每個家庭只需填寫一份表格。驗證信箱後請等待教練審核。')+'</section>': '<section class="hero"><small>'+e(state.email)+'</small><h1>'+t('Complete your family application','填寫家庭申請表')+'</h1>'+e(state.app?.note)+'</section>'
+ const login=state.register?'<label>'+t('Parent email','家長電子郵件')+'<input id="email" type=email autocomplete=email required maxlength=254></label><div class="grid"><label>'+t('Password · 12+ characters','密碼（至少 12 個字元）')+'<input id="password" type=password minlength=12 maxlength=128 required autocomplete=new-password></label><label>'+t('Confirm password','確認密碼')+'<input id="repeat" type=password required autocomplete=new-password></label></div><input id=website tabindex="-1" autocomplete="off" hidden>':''
+ page.innerHTML=head+'<form id="apply"><section><h2>1 · '+t('Parent or guardian','家長或監護人')+'</h2>'+login+'<div class="grid">'+field(t('Full name','姓名'),'guardian',p.guardian)+field(t('Mobile number','手機號碼')+(form.phone===false?t(' · optional','（選填）'):''),'phone',p.phone,form.phone!==false,'tel',24)+field(t('Relationship to student','與學生的關係'),'relationship',p.relationship,true,'text',50)+sel('Language · 語言','language',[['en','English'],['zh','繁體中文']],p.language||(zh?'zh':'en'))+'</div></section><section><h2>2 · '+t('Students','學生資料')+'</h2><div id="kids">'+(p.children||[{}]).map(child).join('')+'</div>'+(form.siblings?'<div class="row">'+btn(t('+ Add sibling','新增兄弟姊妹'),'add')+btn(t('Remove last','移除最後一位'),'remove')+'</div>':'')+form.questions.map((u,i)=>field(t(u.en,u.zh)+(u.required?'':t(' · optional','（選填）')),'extra'+i,p.answers?.[i],u.required,'text',240)).join('')+'</section><section><h2>3 · '+t('Agreements','同意事項')+'</h2><p>'+t('Read and tick every box to submit. Contact the coach before submitting if you disagree.','請逐項閱讀並勾選全部七項才能送出。如有疑問或不同意，請先聯繫教練。')+'</p><small>'+t('Version ','版本 ')+form.version+' · <span id="progress">0 / 7</span></small>'+form.rules.map(r=>'<article class="rule"><label><input id="agree-'+r.id+'" type="checkbox" required> '+e(t(r.en,r.zh))+'<span>'+e(t(r.english,r.chinese))+'</span></label></article>').join('')+'<p>'+t('LINE requires separate linking in Family after approval.','LINE 需在核准後至家庭專區另行連結。')+'</p><div id="verification"></div><button type=submit class="gold">'+(state.register?t('Submit & verify email','送出並驗證電子郵件'):t('Submit for approval','送出審核'))+'</button></section></form>'
+ $('apply').onchange=()=>{$('progress').textContent=form.rules.filter(r=>on('agree-'+r.id)).length+' / 7'}
+ $('apply').onsubmit=ev=>{
+ ev.preventDefault()
+ const children=Array.from(document.querySelectorAll('.kid'),(_,i)=>({name:val('name'+i),level:val('level'+i),grade:val('grade'+i),existing:val('existing'+i)==='yes',english:val('english'+i),school:val('school'+i),goals:val('goals'+i)}))
+ const profile={guardian:val('guardian'),phone:val('phone'),relationship:val('relationship'),language:val('language'),children,answers:form.questions.map((_,i)=>val('extra'+i)),version:form.version,display:zh?'zh':'en',accepted:Object.fromEntries(form.rules.map(r=>[r.id,on('agree-'+r.id)]))}
+ run(async()=>{
+ if(!state.register){await api('apply',{profile});return load(t('Application received','已收到申請'))}
+ const email=val('email').toLowerCase(),password=$('password').value
+ if(password!==$('repeat').value)throw Error(t('Passwords do not match','兩次密碼不一致'))
+ const captcha=state.key?window.turnstile?.getResponse():''
+ if(state.key&&!captcha)throw Error(t('Complete verification first','請先完成驗證'))
+ const r=await fetch('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,profile,website:val('website'),captcha})}).finally(()=>{if(state.key)window.turnstile.reset()})
+ const body=await r.json();if(!r.ok)throw Error(body.error)
+ const signup=await auth('signup',{email,password,data:{academy_ticket:body.ticket}})
+ if(signup?.access_token){await auth('logout?scope=local',null,signup.access_token).catch(()=>{});throw Error(t('Ask the coach to check email confirmation settings.','請教練檢查驗證信箱設定。'))}
+ page.innerHTML='<section class="hero"><h1>'+t('Check your email','請查看電子郵件')+'</h1>'+t('For a new account, open the verification link. The coach will review your application after verification. Already registered? Sign in to continue.','新帳戶請點選驗證連結。驗證後，教練將審核申請。已註冊者請登入。')+'</section>'+link(t('Sign in or resend verification','登入或重寄驗證信'),'/#signin')
+ note('')
+ })
+ }
+}
+function editor121(){
+ const f=state.form
+ page.innerHTML='<h1>Registration rules</h1><form id="rulesForm"><section><h2>Form version '+f.version+'</h2>'+tick('Accept new registrations','open',f.open)+tick('Require mobile number','requirePhone',f.phone!==false)+tick('Require school','requireSchool',f.school)+tick('Allow siblings on one form','siblings',f.siblings)+'<p>All seven boxes are required and start empty. Save both languages together. Published changes apply to future submissions. Previous receipts retain the wording accepted at that time.</p></section>'+f.rules.map((r,i)=>'<details><summary>'+(i+1)+' · '+e(r.en)+' / '+e(r.zh)+'</summary><div class="grid"><div>'+field('English heading','en'+i,r.en,true,'text',80)+area12('English rule','english'+i,r.english)+'</div><div>'+field('繁體中文標題','zh'+i,r.zh,true,'text',80)+area12('繁體中文條款','chinese'+i,r.chinese)+'</div></div></details>').join('')+'<section><h2>Additional questions</h2><p>Add up to eight short questions. Leave both headings blank to remove a question. Their order here is the order on the form.</p>'+Array.from({length:8},(_,i)=>'<article><div class="grid">'+field('Question '+(i+1),'qe'+i,f.questions[i]?.en,false,'text',120)+field('繁體中文','qz'+i,f.questions[i]?.zh,false,'text',120)+'</div>'+tick('Required','qr'+i,f.questions[i]?.required)+'</article>').join('')+'<button class="gold" type="submit">Publish registration form</button></section></form>'
+ $('rulesForm').addEventListener('invalid',ev=>{const d=ev.target.closest('details');if(d)d.open=true},true)
+ $('rulesForm').onsubmit=ev=>{
+ ev.preventDefault()
+ const form={version:f.version,open:on('open'),phone:on('requirePhone'),school:on('requireSchool'),siblings:on('siblings'),questions:Array.from({length:8},(_,i)=>({en:val('qe'+i),zh:val('qz'+i),required:on('qr'+i)})).filter(u=>u.en||u.zh),rules:f.rules.map((r,i)=>({id:r.id,en:val('en'+i),zh:val('zh'+i),english:val('english'+i),chinese:val('chinese'+i)}))}
+ if(confirm('Publish both languages now? Open forms will need a refresh.'))run(async()=>{await api('publish',{form});await load('Published version '+(form.version+1))})
+ }
+}
+function proof(r,p){
+ if(!r)return '<p>No seven-rule receipt on file.</p>'
+ const f=r.form||(state.form?.version===r.version?state.form:state.versions?.[r.version])
+ if(!f)return ''
+ return '<details><summary>'+t('Accepted agreements','已同意條款')+' · v'+r.version+' · '+e(r.display)+' · '+e(time(r.at))+'</summary>'+f.rules.map(u=>'<article><b>✓ '+e(r.display==='zh'?u.zh:u.en)+'</b><p>'+e(r.display==='zh'?u.chinese:u.english)+'</p></article>').join('')+f.questions.map((u,i)=>'<p>'+e(u.en)+' · '+e(p?.answers?.[i])+'</p>').join('')+'</details>'
+}
+
 function member(){
  const a=state.app,p=a?.profile||{}
  tabs.innerHTML=link(t('Academy home','學院首頁'),'/')+btn(t('Refresh status','重新整理'),'reload')
  let html='<section class="hero"><small>'+t('EMAIL VERIFIED','電子郵件已驗證')+' · '+e(state.email)+'</small><h1>'+(a?t(...labels[a.state]):t('Complete your family application','填寫家庭申請表'))+'</h1>'+e(a?.note||'')+'</section>'
- if(!a||a.state==='more'){
- html+='<form id="apply"><section><h2>1 · '+t('Parent or guardian','家長或監護人')+'</h2><div class="grid">'+field(t('Full name','姓名'),'guardian',p.guardian)+field(t('Mobile number','手機號碼'),'phone',p.phone,true,'tel',24)+field(t('Relationship to student','與學生的關係'),'relationship',p.relationship,true,'text',50)+sel('Language · 語言','language',[['en','English'],['zh','繁體中文']],p.language||(zh?'zh':'en'))+'</div></section><section><h2>2 · '+t('Students','學生資料')+'</h2><div id="kids">'+(p.children||[{}]).map(child).join('')+'</div><div class="row">'+btn(t('+ Add sibling','新增兄弟姊妹'),'add')+btn(t('Remove last','移除最後一位'),'remove')+'</div></section><section><h2>3 · '+t('Permissions','授權')+'</h2><p>'+t('Academy staff use these details for enrolment, learning and family contact. Only enter information you are authorised to share. Do not include health or financial details. Ask the coach to correct or remove information. Keep your login private and respect other students.','學院人員將資料用於報名、教學及聯繫。請勿填寫健康或財務資料。如需更正或刪除，請聯絡教練。請保護帳密並尊重其他學生。')+'</p>'+tick(t('I am authorised to register these students and agree to these rules and online study.','我是有權申請的監護人，同意上述規則及線上學習。'),'consent',false,true)+tick(t('Allow AI-assisted practice (optional)','同意 AI 輔助學習（選填）'),'ai',p.ai)+tick(t('Contact me about photo permission (optional)','可聯絡我詢問肖像授權（選填）'),'photo',p.photo)+'<p>'+t('Set LINE and email preferences separately after approval.','核准後可另行設定 LINE 及電子郵件通知。')+'</p><button class="gold">'+t('Submit for approval','送出審核')+'</button></section></form>'
- }else if(a.state==='approved'){
+ if(!a||a.state==='more')return enrol(p)
+ html+=proof(state.signed,p)
+ if(a.state==='approved'){
  html+='<section><h2>'+t('Family permissions','家庭授權')+'</h2>'+tick(t('Allow AI-assisted practice','同意 AI 輔助學習'),'ai',p.ai)+tick(t('Receive Academy announcements through my selected family channels','透過已選擇的管道接收學院通知'),'notices',p.notices)+btn(t('Save permissions','儲存授權'),'consent')+'</section>'
  if(!state.children.length)html+='<section>'+t('Ask the coach to link your student record or check a suspension.','請教練連結學生資料或確認是否暫停使用。')+'</section>'
  for(const c of state.children){
@@ -55,31 +116,29 @@ function member(){
  if(location.hash==='#access')html+='<section>'+t('If your account is active, ask your coach about the release date or restrictions for this activity.','若帳戶有效，請詢問教練活動開放時間及權限。')+'</section>'
  }else html+='<section>'+t('You are signed in. Your coach can review your registration. Check back here for updates.','已登入。教練可審核您的申請，請回此頁查看結果。')+'</section>'
  page.innerHTML=html
- if($('apply'))$('apply').onsubmit=ev=>{
- ev.preventDefault()
- const children=Array.from(document.querySelectorAll('.kid'),(_,i)=>({name:val('name'+i),level:val('level'+i),grade:val('grade'+i),existing:on('existing'+i),english:val('english'+i),school:val('school'+i),goals:val('goals'+i)}))
- run(async()=>{await api('apply',{profile:{guardian:val('guardian'),phone:val('phone'),relationship:val('relationship'),language:val('language'),consent:on('consent'),photo:on('photo'),ai:on('ai'),children}});await load(t('Application received','已收到申請'))})
- }
 }
 const apps=()=>Object.entries(state.apps).sort((a,b)=>b[1].at.localeCompare(a[1].at))
 function admin(){
  const pending=apps().filter(([,a])=>a.state==='pending').length
- tabs.innerHTML=link('← Manage academy','/coach.html')+['Applications','Messages','History','Settings'].map(k=>btn(k+(k==='Applications'?' · '+pending:''),'tab:'+k,k===tab?'on':'')).join('')+link('Family access','/coach.html#14')+link('Reminders','/family.html')
+ tabs.innerHTML=link('← Manage academy','/coach.html')+['Applications','Rules','Messages','History','Settings'].map(k=>btn(k+(k==='Applications'?' · '+pending:''),'tab:'+k,k===tab?'on':'')).join('')+link('Family access','/coach.html#14')+link('Reminders','/family.html')
  if(tab==='Applications'){
- page.innerHTML='<h1>Admissions</h1><div class="grid">'+field('Find a family','filter','',false,'search')+sel('Status','status',[['','All'],...Object.keys(labels).map(k=>[k,labels[k][0]]),['payment','Balance due']])+'</div><details><summary>Awaiting email or application · '+state.waiting.length+'</summary>'+state.waiting.map(w=>'<p>'+e(w.email)+' · '+(w.confirmed?'Verified, no application':'Unverified')+' '+btn(w.confirmed?'Send password reset':'Resend verification','resend:'+state.waiting.indexOf(w))+'</p>').join('')+'</details><div id="rows"></div>'
+ page.innerHTML='<h1>Users &amp; registrations</h1><div class="grid">'+field('Find a family','filter','',false,'search')+sel('Status','status',[['','All'],...Object.keys(labels).map(k=>[k,labels[k][0]]),['new','New · last 7 days'],['unverified','Awaiting email'],['incomplete','Verified · incomplete'],['unlinked','Unlinked'],['active','Active'],['payment','Balance due'],['soon','Expiring · 1–2 classes'],['expired','No credits']])+'</div><div id="waiting"></div><div id="rows"></div>'
  $('filter').oninput=$('status').onchange=rows;rows()
- }else if(tab==='Messages')composer()
+ }else if(tab==='Rules')editor121()
+ else if(tab==='Messages')composer()
  else if(tab==='History'){
  page.innerHTML='<h1>Delivery history</h1><p>Accepted means the provider accepted the request. Check the provider before acting on unknown or sending results.</p>'+btn('Process due queue now','drain','gold')+state.queue.map(j=>'<details><summary>'+e(time(j.when)+' · '+j.channel+' · '+j.state+' · '+j.subject)+'</summary><small>'+e(j.sid||state.apps[j.uid]?.email||'Admin')+' · '+e(j.id)+'</small><pre>'+e(j.text)+'</pre>'+(j.state==='failed'?btn('Requeue','retry:'+j.id):j.state==='queued'?btn('Cancel','cancel:'+j.id):'')+'</details>').join('')+'<h2>Application activity</h2>'+state.log.map(l=>'<p>'+e(time(l.at)+' · '+l.event+' · '+(state.apps[l.ref]?.email||l.ref)+' · '+l.actor)+'</p>').join('')
- }else page.innerHTML='<h1>Delivery settings</h1><section><p>Production · '+state.production+'<br>Scheduled sending · '+state.auto+'<br>Custom email sender configured · '+state.mailReady+'<br>Message delivery gate · '+state.send+'</p>'+tick('Queue private LINE alerts for new applications','alerts',state.settings.alerts)+tick('Queue decision emails to verified applicants','decisions',state.settings.decisions)+'<p>Automatic notices join the daily queue. Save templates named approved, more, rejected, archived or suspended in Messages to customise decision text.</p>'+btn('Save preferences','options','gold')+'</section><section>'+btn('Check LINE monthly usage','quota')+' '+link('Security & history','/coach.html#18')+' '+link('Teaching centre','/classroom.html#teacher')+'</section><section>'+btn('Clean up old records','purge')+'<p>Removes closed delivery records older than 30 days and private forms for rejected or archived applications after 90 days. Account and decision records remain.</p></section>'
+ }else page.innerHTML='<h1>Delivery settings</h1><section><h2>Staff directory</h2>'+(state.staff||[]).map(f=>'<p>'+e(f.email)+' · '+e(f.kind)+' · '+(f.active?'Active':'Inactive')+'</p>').join('')+'</section><section><p>Production · '+state.production+'<br>Scheduled sending · '+state.auto+'<br>Custom email sender configured · '+state.mailReady+'<br>Message delivery gate · '+state.send+'</p>'+tick('Email account holders on a new browser sign-in','securityMail',state.settings.securityMail===true)+tick('Email every active administrator after verification','staffMail',state.settings.staffMail!==false)+tick('Queue private LINE alerts for new applications','alerts',state.settings.alerts)+tick('Queue decision emails to verified applicants','decisions',state.settings.decisions!==false)+'<p>Automatic notices join the daily queue. Save templates named registration, pending, approved, activated, security, more, rejected, archived or suspended in Messages to customise decision text.</p>'+btn('Save preferences','options','gold')+'</section><section>'+btn('Check LINE monthly usage','quota')+' '+link('Security & history','/coach.html#18')+' '+link('Teaching centre','/classroom.html#teacher')+'</section><section>'+btn('Clean up old records','purge')+'<p>Removes closed delivery records older than 30 days and private forms for rejected or archived applications after 90 days. Account and decision records remain.</p></section>'
 }
 function rows(){
  const q=val('filter').toLowerCase(),status=val('status')
+ $('waiting').innerHTML=state.waiting.map((w,i)=>!String(w.email).toLowerCase().includes(q)||status&&!(status==='new'&&Date.now()-Date.parse(w.created)<604800000)&&status!=='unlinked'&&status!==(w.confirmed?'incomplete':'unverified')?'':'<section><strong>'+e(w.email)+'</strong><p>'+(w.confirmed?'Verified · sign in to complete the form':w.submitted?'Registration received · awaiting email':'Email unverified')+'</p>'+btn(w.confirmed?'Send password reset':'Resend verification','resend:'+i)+'</section>').join('')
  $('rows').innerHTML=apps().map(([id,b])=>{
  const p=b.profile||{},kids=state.children.filter(c=>c.uid===id)
- if(!JSON.stringify(b).toLowerCase().includes(q)||status&&(status==='payment'?!kids.some(c=>c.due>0):status!==b.state))return ''
- return '<details><summary>'+e(p.guardian||b.email)+' · '+e(b.state)+' · '+kids.length+' linked</summary><p>'+e([b.email,p.phone,p.relationship,p.language].filter(Boolean).join(' · '))+'</p><small>'+e(time(b.at))+' · AI consent '+(p.ai?'yes':'no')+' · Photo enquiry '+(p.photo?'yes':'no')+'</small>'+(p.children||[]).map(c=>'<article>'+e([c.name,c.english,c.school,c.grade,c.level,c.existing?'Existing':'New',c.goals].filter(Boolean).join(' · '))+'</article>').join('')+kids.map(c=>'<p>'+e(c.name+' · '+c.left+' left · NT$ '+c.due+' due · '+(c.active?'Active':'Limited'))+'</p>').join('')+'<div class="row">'+btn('Link or create student','link:'+id)+link('Payments','/coach.html#7')+btn('Send reset email','reset:'+id)+'</div><label>Message visible to applicant<textarea id="reply'+id+'" maxlength=300>'+e(b.note)+'</textarea></label><div class="row">'+[['approved','Approve'],['active','Approve & check active link'],['more','Request information'],['rejected','Reject'],['suspended','Suspend'],['archived','Archive']].filter(([k])=>!b.legacy||!['more','rejected'].includes(k)).map(([k,n])=>btn(n,'decide:'+id+':'+k,k==='approved'?'gold':'')).join('')+'</div></details>'
- }).join('')||'<section>No applications match this view.</section>'
+ const match={new:Date.now()-Date.parse(b.at)<604800000,payment:kids.some(c=>c.due>0),unlinked:!kids.length,active:b.state==='approved'&&kids.some(c=>c.active),soon:kids.some(c=>c.left>0&&c.left<=2),expired:kids.some(c=>c.left<=0)}
+ if(!JSON.stringify(b).toLowerCase().includes(q)||status&&!(match[status]??(status===b.state)))return ''
+ return '<details><summary>'+e(p.guardian||b.email)+' · '+e(b.state)+' · '+kids.length+' linked</summary><p>'+e([b.email,p.phone,p.relationship,p.language].filter(Boolean).join(' · '))+'</p><small>'+e(time(b.at))+' · Email verified · AI preference '+(p.ai?'yes':'no')+' · Private photography '+(b.receipt&&p.photo?'yes':'no')+'</small>'+(p.children||[]).map(c=>'<article>'+e([c.name,c.english,c.school,c.grade,c.level,c.existing?'Existing':'New',c.goals].filter(Boolean).join(' · '))+'</article>').join('')+kids.map(c=>'<p>'+e(c.name+' · '+c.left+' left · NT$ '+c.due+' due · '+(c.active?'Active':'Limited'))+'</p>').join('')+proof(b.receipt,p)+(state.receipts?.[id]||[]).map(v=>proof(v)).join('')+(b.state==='approved'?tick('Allow paid chess AI if the family and Studio also allow it','aiPermit'+id,b.aiPermit??!b.receipt)+btn('Save AI access','aiPermit:'+id):'')+area12('Private staff note','note'+id,state.notes?.[id],1000,false)+btn('Save private note','note:'+id)+'<div class="row">'+btn('Link or create student','link:'+id)+btn('Free trial','trial:'+id)+btn('Temporary access','grant:'+id)+link('Payments','/coach.html#7')+btn('Send reset email','reset:'+id)+'</div><label>Message visible to applicant<textarea id="reply'+id+'" maxlength=300>'+e(b.note)+'</textarea></label><div class="row">'+[['approved','Approve account'],['active','Approve active membership'],['more','Request information'],['rejected','Reject'],['suspended','Suspend'],['archived','Archive']].filter(([k])=>!b.legacy||!['more','rejected'].includes(k)).map(([k,n])=>btn(n,'decide:'+id+':'+k,k==='approved'?'gold':'')).join('')+'</div></details>'
+ }).join('')||($('waiting').innerHTML?'':'<section>No applications match this view.</section>')
 }
 function composer(){
  const samples={'Class cancelled':'Class is cancelled on [date]. Please confirm you received this notice.\n[日期] 停課一次，請回覆確認。','Homework':'Your next exercise is available in Lessons.\n請到課程專區查看最新練習。','Tournament':'Join us for a chess tournament on [date].\n歡迎參加 [日期] 的西洋棋比賽。','Renewal':'Please check your family dashboard for your renewal.\n請至家庭專區確認續課資訊。',...state.templates}
@@ -102,12 +161,14 @@ document.addEventListener('click',ev=>{
  const [k,id,v]=action.split(':')
  run(async()=>{
  if(k==='reload')return load()
- if(k==='add'){let n=$('kids').childElementCount;if(n<6)$('kids').insertAdjacentHTML('beforeend',child({},n));return}
+ if(k==='add'){let n=$('kids').childElementCount;if(n>=6)return note(t('Maximum six children','最多六位學生'));if(n<6)$('kids').insertAdjacentHTML('beforeend',child({},n));return}
  if(k==='remove'){if($('kids').childElementCount>1)$('kids').lastElementChild.remove();return}
  if(k==='consent'){await api('consent',{revision:state.app.revision,ai:on('ai'),notices:on('notices')});return load(t('Saved','已儲存'))}
  if(!state.admin)return
  if(k==='tab'){tab=id;return load()}
- if(k==='link'){sessionStorage.setItem('connect12',id);return location.assign('/coach.html#connect12')}
+ if(k==='aiPermit'){await api('aiPermit',{id,revision:state.apps[id].revision,allow:on('aiPermit'+id)});return load('AI access preference saved')}
+ if(k==='note'){await api('note',{id,rev:state.rev,text:val('note'+id)});return load('Staff note saved')}
+ if(['link','trial','grant'].includes(k)){sessionStorage.setItem('connectMode',k);sessionStorage.setItem('connect12',id);return location.assign('/coach.html#connect12')}
  if(k==='decide'){
  if(!confirm('Change '+state.apps[id].email+' to '+v+'? This may change access or queue a notification.'))return
  await api('decide',{id,state:v==='active'?'approved':v,requireLink:v==='active',revision:state.apps[id].revision,note:val('reply'+id)})
@@ -116,7 +177,7 @@ document.addEventListener('click',ev=>{
  if(!confirm('Send one email to '+u.email+'?'))return
  await auth(u.confirmed?'recover':'resend',u.confirmed?{email:u.email}:{email:u.email,type:'signup'});return note('Request submitted. Check provider logs.')
  }else if(k==='all'||k==='none'){document.querySelectorAll('#targets input').forEach(x=>x.checked=k==='all');return}
- else if(k==='options')await api('options',{decisions:on('decisions'),alerts:on('alerts')})
+ else if(k==='options')await api('options',{securityMail:on('securityMail'),staffMail:on('staffMail'),decisions:on('decisions'),alerts:on('alerts')})
  else if(k==='template')await api('template',{name:val('subject'),text:val('text')})
  else if(k==='quota'){let r=await api('quota');return note('LINE this month · '+r.used+' / '+r.limit)}
  else if(k==='translate'){
@@ -137,4 +198,4 @@ document.addEventListener('click',ev=>{
  await load('Updated. Review the current status below.')
  })
 })
-run(()=>load())
+run(()=>registration?publicForm():load())

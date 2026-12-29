@@ -42,6 +42,7 @@ module.exports=async(req,res)=>{
  if(process.env.VERCEL_ENV!=='production'||process.env.SEND_REMINDERS!=='YES')return res.json({paused:true})
  const h=(new Date().getUTCHours()+8)%24
  if(h<8||h>=21)return res.json({quiet:true})
+ if(process.env.DESK_SEND==='YES')await require('../studio/desk').sync(null)
  let s=await db(null,'get'),g={...defaults,...s.settings},sent=0,start=Date.now()
  if(!s.locked&&g.enabled)for(let c of s.children){
  if(Date.now()-start>43000)break

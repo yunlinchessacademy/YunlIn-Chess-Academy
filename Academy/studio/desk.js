@@ -2,6 +2,7 @@
 const {randomUUID}=require('node:crypto')
 const {db}=require('./nine')
 const env=process.env
+const {current,publish,application}=require('./enrol')
 function require12(ok,msg='Check the form'){if(!ok)throw Object.assign(Error(msg),{safe:true})}
 const txt=(x,n=90,min=1)=>{require12(typeof x==='string'&&x.trim().length>=min&&x.length<=n);return x.trim()}
 async function store(token,ctx){
@@ -11,9 +12,9 @@ async function store(token,ctx){
  if(ctx)require12(s.saved,'Another update was saved. Reload and try again.')
  return s
 }
-function clean(p){
+function clean(p,phoneOptional=false){
  require12(p?.consent===true&&Array.isArray(p.children)&&p.children.length>=1&&p.children.length<=6)
- const phone=txt(p.phone,24,7);require12(/^[+0-9 ()-]+$/.test(phone))
+ const phone=phoneOptional&&!p.phone?'':txt(p.phone,24,7);require12(!phone||/^[+0-9 ()-]+$/.test(phone))
  return {guardian:txt(p.guardian),phone,relationship:txt(p.relationship,50),language:p.language==='en'?'en':'zh',consent:true,ai:p.ai===true,photo:p.photo===true,children:p.children.map(c=>({name:txt(c.name),grade:txt(c.grade,30),level:txt(c.level,50),existing:!!c.existing,school:txt(c.school||'',80,0),english:txt(c.english||'',80,0),goals:txt(c.goals||'',240,0)}))}
 }
 function log(ctx,event,ref=''){
@@ -40,18 +41,75 @@ function add(d,channel,who,subject,text,when=Date.now(),kind='message'){
  return batch
 }
 function publicJob({target,...j}){return {...j,sid:target.sid,uid:target.uid}}
+function administrators(x){
+ return (x.staff||[]).filter(f=>f.kind==='admin'&&f.active&&f.email)
+}
+function alertStaff(x,id){
+ const d=x.data,b=d.apps[id],batch=randomUUID()
+ const recipients=new Map(administrators(x).map(f=>[f.email.toLowerCase(),f.uid]))
+ const send=(channel,target,subject,text,kind)=>{
+ d.queue.unshift({id:randomUUID(),batch,channel,target,subject,text,when:Date.now(),kind,state:'queued'})
+ }
+ const subject='New verified application · 新的入學申請'
+ const note='Application '+id.slice(0,8)+' · '+b.profile.children.length+' student(s). Sign in to review. 請登入審核。'
+ if(d.settings?.staffMail!==false)for(const [dest,uid] of recipients)send('email',{dest,staff:uid,ref:id},subject,d.templates.registration||note,'staff')
+ if(d.settings?.alerts&&env.ADMIN_LINE_ID)send('line',{admin:true,ref:id},subject,note,'admin')
+ if(d.settings?.decisions!==false)send('email',{uid:id,dest:b.email,state:'pending'},'Application received · 已收到申請',d.templates.pending||'Your email is verified. Your application is awaiting coach approval. 已驗證信箱，請等待教練審核。','decision')
+ return batch
+}
+async function prompt(batch){
+ if(batch&&env.DESK_SEND==='YES'&&env.VERCEL_ENV==='production')await drain(9500,batch).catch(()=>{})
+}
+async function sync(token){
+ for(let n=0;n<3;n++){
+ const x=await store(token),d=x.data
+ if(x.locked)return x
+ const fresh=(x.intakeRows||[]).filter(w=>w.verified&&!d.apps[w.id])
+ if(!fresh.length)return x
+ let batch
+ for(const w of fresh){
+ d.apps[w.id]={...w.form,email:w.email,verifiedAt:w.verified}
+ log(x,'Verified application',w.id)
+ const next=alertStaff(x,w.id);if(!batch||w.id===x.who)batch=next
+ }
+ try{await store(token,x)}catch(e){if(n===2)throw e;continue}
+ if(token)await prompt(batch)
+ return store(token)
+ }
+}
+function receipt(d,a){
+ if(!a?.receipt)return null
+ const form=a.receipt.version===current(d).version?current(d):d.versions?.[a.receipt.version]
+ return {...a.receipt,form}
+}
 async function handle(token,q){
  require12(/^Bearer \S+$/.test(token||''),'Sign in')
- const x=await store(token),d=x.data,id=x.who
+ const x=await sync(token),d=x.data,id=x.who
  require12(id&&!x.locked,'Account unavailable. Contact the coach.')
  const a=d.apps[id],now=new Date().toISOString()
  const admin=x.admin===true
  const save=()=>store(token,x)
+ let batch
+ if(q.op==='login'){
+ require12(typeof q.browser==='string'&&/^[0-9a-f-]{36}$/.test(q.browser)&&x.session)
+ const history=d.signins??={}
+ const last=history[id]||{}
+ if(last.session===x.session)return {ok:true}
+ const changed=last.browser&&last.browser!==q.browser
+ history[id]={browser:q.browser,at:now,session:x.session,alert:last.alert}
+ log(x,changed?'Sign-in · different browser':'Sign-in',id)
+ if(changed&&d.settings?.securityMail&&(!last.alert||Date.parse(now)-Date.parse(last.alert)>3600000)&&d.queue.length<180){
+ history[id].alert=now
+ batch=add(d,'email',[{uid:id,dest:x.email}],'New browser sign-in · 新的瀏覽器登入',d.templates.security||'A different browser signed in. If this was not you, reset your password and contact the coach. 如非本人登入，請重設密碼並聯絡教練。',Date.now(),'security')
+ }
+ await save();await prompt(batch);return {ok:true}
+ }
  if(q.op==='home'){
  if(admin){
  const s=await db(token,'get')
  require12(s.admin)
- return {admin:true,send:env.DESK_SEND==='YES',apps:d.apps,rev:x.rev,waiting:x.verified,log:d.log,templates:d.templates,queue:d.queue.map(publicJob),settings:d.settings||{},production:env.VERCEL_ENV==='production',mailReady:!!(env.RESEND_API_KEY&&env.ACADEMY_FROM&&!env.ACADEMY_FROM.includes('resend.dev')),auto:env.SEND_REMINDERS==='YES',children:s.children.map(c=>({sid:c.id,name:c.name,group:c.group,line:!!d.apps[c.uid]?.profile?.notices&&!!allowed(c,'line'),email:!!d.apps[c.uid]?.profile?.notices&&!!allowed(c,'email'),due:c.summary?.due,left:c.summary?.left,uid:c.uid,active:c.active}))}
+ const waiting=(x.verified||[]).filter(w=>!w.id||d.apps[w.id]?.email!==w.email?.toLowerCase()).map(w=>({...w,submitted:(x.intakeRows||[]).some(u=>u.id===w.id)}))
+ return {admin:true,staff:x.staff||[],form:current(d),versions:d.versions||{},notes:d.notes||{},send:env.DESK_SEND==='YES',apps:d.apps,rev:x.rev,waiting,log:d.log,templates:d.templates,queue:d.queue.map(publicJob),settings:d.settings||{},receipts:d.receipts||{},production:env.VERCEL_ENV==='production',mailReady:!!(env.RESEND_API_KEY&&env.ACADEMY_FROM&&!env.ACADEMY_FROM.includes('resend.dev')),auto:env.SEND_REMINDERS==='YES',children:s.children.map(c=>({sid:c.id,name:c.name,group:c.group,line:!!d.apps[c.uid]?.profile?.notices&&!!allowed(c,'line'),email:!!d.apps[c.uid]?.profile?.notices&&!!allowed(c,'email'),due:c.summary?.due,left:c.summary?.left,uid:c.uid,active:c.active,mode:c.mode}))}
  }
  const app=a?.email===x.email?a:null
  let children=[]
@@ -59,14 +117,16 @@ async function handle(token,q){
  const s=await db(token,'get')
  children=s.children.filter(c=>c.uid===id).map(c=>({name:c.name,summary:c.summary,active:c.active,mode:c.mode,linked:c.meta?.guardian===id&&!!c.meta.lineId}))
  }
- return {app,email:x.email,children}
+ return {app,email:x.email,children,form:current(d),signed:receipt(d,app)}
  }
  if(q.op==='apply'){
  require12(!admin&&(!a||a.email!==x.email||a.state==='more'),'Already submitted. Refresh your dashboard.')
- d.apps[id]={profile:clean(q.profile),email:x.email,state:'pending',at:now,revision:(a?.revision||0)+1}
+ const next=application(d,q.profile,clean,(a?.revision||0)+1,a?.state==='more')
+ if(a?.receipt){d.receipts??={};(d.receipts[id]??=[]).push(a.receipt)}
+ d.apps[id]={...next,email:x.email,verifiedAt:now}
  log(x,'Submitted application',id)
- if(d.settings?.alerts&&env.ADMIN_LINE_ID&&d.queue.length<180)add(d,'line',[{admin:true}],'','New verified application · 新的入學申請',Date.now(),'admin')
- await save();return {ok:true}
+ batch=alertStaff(x,id)
+ await save();await prompt(batch);return {ok:true}
  }
  if(q.op==='consent'){
  require12(!admin&&a?.state==='approved'&&a.email===x.email&&a.revision===q.revision,'Refresh your dashboard')
@@ -75,6 +135,18 @@ async function handle(token,q){
  await save();return {ok:true}
  }
  require12(admin,'Administrator only')
+ if(q.op==='publish'){
+ publish(d,q);log(x,'Registration rules published · '+d.form.version);await save();return {ok:true}
+ }
+ if(q.op==='aiPermit'){
+ const b=d.apps[q.id]
+ require12(b?.state==='approved'&&q.revision===b.revision,'Refresh before updating AI access')
+ b.aiPermit=q.allow===true;b.revision++;log(x,'AI access '+b.aiPermit,q.id);await save();return {ok:true}
+ }
+ if(q.op==='note'){
+ require12(Object.hasOwn(d.apps,q.id)&&q.rev===x.rev,'Refresh before saving')
+ d.notes??={};d.notes[q.id]=txt(q.text,1000,0);log(x,'Private note saved',q.id);await save();return {ok:true}
+ }
  if(q.op==='quota'){
  const values=await Promise.all(['quota','quota/consumption'].map(async path=>{
  const r=await fetch('https://api.line.me/v2/bot/message/'+path,{headers:{Authorization:'Bearer '+env.LINE_CHANNEL_ACCESS_TOKEN},signal:AbortSignal.timeout(5000)})
@@ -95,17 +167,23 @@ async function handle(token,q){
  if(q.op==='decide'){
  const b=d.apps[q.id]
  require12(b&&Object.hasOwn(d.apps,q.id)&&b.revision===q.revision&&['approved','more','rejected','suspended','archived'].includes(q.state),'Refresh applications')
+ require12(!x.accounts||x.accounts.some(u=>u.id===q.id&&u.email===b.email),'Email changed or unavailable. Review the verified account first.')
  require12(!b.legacy||!['more','rejected'].includes(q.state))
  if(q.state==='more')txt(q.note,300)
- if(q.state==='approved'&&q.requireLink){
+ if(q.state==='approved'&&!b.legacy)require12(receipt(d,b)?.form,'Request information first to collect all seven agreements.')
+ let active=false
+ if(q.state==='approved'){
  const s=await db(token,'get')
- require12(s.children.some(c=>c.uid===q.id&&c.active),'Link an active student in Family access first.')
+ active=s.children.some(c=>c.uid===q.id&&c.active)
+ require12(!q.requireLink||active,'Link an active student in Family access first.')
  }
  Object.assign(b,{state:q.state,note:txt(q.note||'',300,0),reviewed:now,revision:b.revision+1})
  log(x,q.state,q.id)
- if(d.settings?.decisions&&d.queue.length<190)add(d,'email',[{uid:q.id,dest:b.email,state:b.state}],'Yunlin Chess Academy · Application update',d.templates[b.state]||'Application status · 申請狀態 — '+b.state+'\nPlease sign in for details. 請登入查看詳情。',Date.now(),'decision')
+ const key=active?'activated':b.state
+ const text={activated:'Your account is approved and a student membership is active. 您的帳戶已核准，學生資格已啟用。',approved:'Your account is approved. Check your student link and payment status. 帳戶已核准，請確認學生連結及繳費狀態。',more:'Please sign in and update your application. 請登入補充申請資料。',suspended:'Access has been suspended. Contact the coach. 帳戶暫停，請聯絡教練。',archived:'This application has been archived. 申請已封存。',rejected:'Your application was not approved. Please contact the coach. 申請未通過，請聯絡教練。'}
+ if(d.settings?.decisions!==false)batch=add(d,'email',[{uid:q.id,dest:b.email,state:b.state,active,revision:b.revision}],'Yunlin Chess Academy · Application update',d.templates[key]||text[key],Date.now(),'decision')
  }else if(q.op==='options'){
- d.settings={alerts:!!q.alerts,decisions:!!q.decisions}
+ d.settings={securityMail:!!q.securityMail,alerts:!!q.alerts,decisions:!!q.decisions,staffMail:q.staffMail!==false}
  log(x,'Notification preferences')
  }else if(q.op==='template'){
  const name=txt(q.name,45)
@@ -136,10 +214,10 @@ async function handle(token,q){
  }else if(q.op==='purge'){
  require12(q.confirm===true)
  d.queue=d.queue.filter(j=>!['accepted','cancelled','failed','skipped'].includes(j.state)||j.when>Date.now()-30*86400000)
- for(const [k,b] of Object.entries(d.apps))if(['archived','rejected'].includes(b.state)&&Date.parse(b.reviewed)<Date.now()-90*86400000){delete b.profile;delete b.note}
+ for(const [k,b] of Object.entries(d.apps))if(['archived','rejected'].includes(b.state)&&Date.parse(b.reviewed)<Date.now()-90*86400000){delete b.profile;delete b.note;if(d.notes)delete d.notes[k]}
  log(x,'Retention cleanup')
  }else throw Error('Invalid')
- await save();return {ok:true}
+ await save();await prompt(batch);return {ok:true}
 }
 async function deliver(j,x,s){
  const mail=j.channel==='email',t=j.target
@@ -147,9 +225,14 @@ async function deliver(j,x,s){
  if(j.kind==='message'){
  const current=audience(s,x.data,j.channel,[t.sid])[0]
  if(!current||current.uid!==t.uid||current.dest!==t.dest)return 'skipped'
+ }else if(j.kind==='security'){
+ if(!x.data.settings?.securityMail||!x.accounts?.some(u=>u.id===t.uid&&u.email===t.dest))return 'skipped'
+ }else if(j.kind==='staff'){
+ if(x.data.settings?.staffMail===false||!administrators(x).some(v=>v.uid===t.staff&&v.email.toLowerCase()===t.dest))return 'skipped'
  }else if(j.kind==='decision'){
  const app=x.data.apps[t.uid]
- if(!x.data.settings?.decisions||app?.state!==t.state||app?.email!==t.dest)return 'skipped'
+ if(t.active&&!s.children?.some(c=>c.uid===t.uid&&c.active))return 'skipped'
+ if(x.data.settings?.decisions===false||app?.state!==t.state||app?.email!==t.dest||x.accounts&&!x.accounts.some(u=>u.id===t.uid&&u.email===t.dest))return 'skipped'
  }else if(!x.data.settings?.alerts||!env.ADMIN_LINE_ID)return 'skipped'
  const token=mail?env.RESEND_API_KEY:env.LINE_CHANNEL_ACCESS_TOKEN
  if(!token||!/^https:\/\/[\w.-]+\/?$/.test(env.ACADEMY_URL||'')||mail&&(!env.ACADEMY_FROM||/resend\.dev/i.test(env.ACADEMY_FROM)))return 'failed'
@@ -182,4 +265,4 @@ async function drain(ms,batch){
  }
  return {count}
 }
-module.exports={store,handle,drain,deliver,clean,audience}
+module.exports={sync,store,handle,drain,deliver,clean,audience}
