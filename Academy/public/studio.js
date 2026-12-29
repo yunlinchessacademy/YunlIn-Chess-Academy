@@ -18,8 +18,10 @@ async function transport(q){
  if(profile)q.student=profile
  if(sim)return sim(q)
  let token=await access()
+ if(!token&&location.protocol==="https:"){sessionStorage.setItem("next12",location.pathname+location.hash);location.replace("/#signin")}
  if(!token)throw Error('Sign in with Academy ↗ in this tab, then choose Chess Studio. 請在此分頁登入。')
  let r=await fetch('/api/studio',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(q),signal:AbortSignal.timeout(q.action==='engine'||q.action==='ask'?35000:14000)})
+ if(r.status===403&&q.action!=='ask'){location.assign('/desk.html#access');throw Error('Check your membership')}
  if(!r.ok){
  const detail=await r.json().catch(()=>null)
  throw Error('HTTP '+r.status+' · '+(detail?.error||tr('Studio unavailable','教室無法連線')))

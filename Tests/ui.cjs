@@ -10,7 +10,7 @@ class Worker{
 }
 let ctx=vm.createContext({document:doc,window:{},Worker,console,setTimeout,clearTimeout,setInterval(){},assert,structuredClone,TextEncoder,Blob,URL,crypto:require('crypto')})
 doc.getElementById('offlineEngine').textContent=engine
-for(let file of ['rules','fen','play'])vm.runInContext(fs.readFileSync(file+'.js','utf8'),ctx)
+for(let file of ['rules','fen','play','teach'])vm.runInContext(fs.readFileSync(file+'.js','utf8'),ctx)
 let core=fs.readFileSync('../studio/core.js','utf8')
 vm.runInContext('const simulator=(()=>{const valid=validFen,id=()=>crypto.randomUUID().replaceAll("-","").slice(0,10).toUpperCase();'+core.slice(core.indexOf('const defaults'),core.indexOf('module.exports'))+'return run})()',ctx)
 for(let file of ['../../Tests/demo','studio'])vm.runInContext(fs.readFileSync(file+'.js','utf8'),ctx)

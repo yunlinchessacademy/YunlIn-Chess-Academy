@@ -22,6 +22,11 @@ async function processOne(sid){
  let record=current.doc.sent?.find(x=>x.id===id)
  if(!record)return false
  let valid=!current.locked&&current.register===s.register&&current.config===s.config&&child.rev===c.rev+1&&child.uid===c.uid&&child.email===c.email
+ if(valid){
+ const desk=await require('../studio/desk').store(null)
+ const app=desk.data.apps[c.uid]
+ valid=app?.state==='approved'&&app.email===c.email?.toLowerCase()
+ }
  let status=valid?await send(j,c,d,g,id).catch(()=>'Unknown · check provider'):'Cancelled · verify manually'
  for(let i=0;i<3;i++){
  let ctx=await db(null,'get',{sid}),row=ctx.doc.sent?.find(x=>x.id===id)
@@ -46,6 +51,6 @@ module.exports=async(req,res)=>{
  sent++
  }
  }
- return res.json({processed:sent})
+ let desk=null;if(process.env.DESK_SEND==='YES'&&Date.now()-start<32000)desk=await require('../studio/desk').drain(11000);return res.json({processed:sent,desk})
 }
 module.exports.processOne=processOne

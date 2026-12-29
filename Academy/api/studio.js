@@ -24,7 +24,10 @@ module.exports=async function handler(req,res){
   for(let n=0;n<4;n++){
    const ctx=await rpc({})
    if(ctx.version!==7)return error(503,'Run Studio 7 database setup first.')
-   if(q.action==='ask'&&!ctx.admin&&ctx.profiles?.[ctx.me]){
+   if(q.action==='ask'&&!ctx.admin){
+    const account=await require('../studio/desk').store(Authorization)
+    const a=account.data.apps[account.who]
+    if(!a?.profile?.ai||a.state!=='approved'||a.email!==account.email||!ctx.profiles?.[ctx.me])return error(409,'Guardian consent required. 請先取得監護人同意。')
     const sid=q.student||Object.keys(ctx.profiles[ctx.me])[0]
     if(!Object.hasOwn(ctx.profiles[ctx.me],sid))return error(403,'Choose your own profile')
     const extra=await require('../studio/nine').db(Authorization,'get',{sid})

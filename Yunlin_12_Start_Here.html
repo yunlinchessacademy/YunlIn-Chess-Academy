@@ -1,0 +1,139 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Yunlin Chess Academy · 12</title><style>*{box-sizing:border-box}body{margin:auto;max-width:880px;padding:20px;font:17px/1.55 system-ui;color:#173b30;background:#f6f4eb}header,section{border-radius:18px;padding:clamp(15px,4vw,32px);margin:16px 0;background:white}header{background:#12392e;color:white}b,summary{font-weight:700}h1,h2,h3{line-height:1.2;margin:8px 0 18px}h1{font-size:2em}li{margin:9px 0}a{color:#04624d}summary,button{cursor:pointer}button,mark{background:#ffcf49;border:0;border-radius:7px;padding:8px 14px;font:inherit;color:#102820}textarea,pre{font:14px/1.4 monospace;width:100%;height:220px;padding:12px;background:#f1f5f2;border:1px solid #adcbbb;border-radius:9px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}pre{height:auto}details{margin:15px 0;padding:14px;border:1px solid #cdd8d3;border-radius:10px}code{overflow-wrap:anywhere}small{letter-spacing:.1em;color:#ffda66}@media print{body{font-size:11pt}textarea,button{display:none}}</style><body><header><small>YUNLIN CHESS ACADEMY　/　雲林西洋棋學院　·　12</small><h1>Installation &amp; family access</h1></header><section><h2>1　Before changing anything</h2><mark>Staging first</mark><p>This update is based on the Version 11 upload package. It changes sign-in and the database. It has not been deployed. Existing accounts will need a fresh sign-in.</p><ol><li>Download your current GitHub main branch as a backup. Compare Academy with the upload. Merge any later custom changes instead of overwriting them. Record the previous working Vercel deployment.</li><li>Take a restorable private database backup, including the yca schema, user links and Auth configuration. Keep a copy of existing email templates and settings. Review existing family links before migration. Verified linked non-staff accounts start approved. Unlinked families apply through the dashboard.</li><li>Use an isolated copy of the working V11 database with fictional users and matching Studio bridge settings. Keep real family addresses and provider keys out of testing. Use a separate test deployment connected only to that copy. A normal preview may point at production. Stop if you cannot isolate the test.</li><li>Read the audit and check that V11 family access, lessons, staff login and payments work before upgrading.</li></ol></section><section><h2>2　Supabase · separate SQL boxes</h2><p>Open the test project → SQL Editor → New query. Expand and copy <b>one whole box</b> into a blank editor. Run without highlighting individual lines. Never run the original installation or recovery file as part of setup.</p><details><summary>A · Rehearse on the test copy only. Ends with ROLLBACK.</summary><textarea readonly spellcheck=false>-- Only on an existing V9–11 database. Rehearse on a private clone first.
+begin;
+set local lock_timeout=&#x27;4s&#x27;;
+select &#x27;public.yca_nine(text,text,jsonb)&#x27;::regprocedure,&#x27;yca.role_before9()&#x27;::regprocedure;
+create table yca.desk12(
+ id boolean primary key default true check(id),
+ rev bigint not null default 0,
+ body jsonb not null default &#x27;{&quot;apps&quot;:{},&quot;log&quot;:[],&quot;queue&quot;:[],&quot;templates&quot;:{}}&#x27;
+);
+alter table yca.desk12 enable row level security;
+revoke all on yca.desk12 from public,anon,authenticated;
+insert into yca.desk12(body)
+select jsonb_build_object(&#x27;apps&#x27;,coalesce(jsonb_object_agg(u.id::text,jsonb_build_object(
+ &#x27;state&#x27;,&#x27;approved&#x27;,&#x27;legacy&#x27;,true,&#x27;email&#x27;,lower(u.email),&#x27;at&#x27;,now(),&#x27;revision&#x27;,1)),&#x27;{}&#x27;::jsonb),
+ &#x27;log&#x27;,&#x27;[]&#x27;::jsonb,&#x27;queue&#x27;,&#x27;[]&#x27;::jsonb,&#x27;templates&#x27;,&#x27;{}&#x27;::jsonb)
+from auth.users u where u.email_confirmed_at is not null and u.deleted_at is null
+and exists(select from yca.v5_links l where l.guardian=u.id and l.address=lower(u.email))
+and not exists(select from yca.staff f where f.uid=u.id);
+do $$ begin
+if (select prolang from pg_proc where oid=&#x27;public.yca_role()&#x27;::regprocedure)&lt;&gt;(select oid from pg_language where lanname=&#x27;plpgsql&#x27;)
+or position(&#x27;role_before9&#x27; in (select prosrc from pg_proc where oid=&#x27;public.yca_role()&#x27;::regprocedure))=0 then raise exception &#x27;Unexpected role function. Stop and review&#x27;;end if;
+execute format(&#x27;create function yca.pre12() returns text language plpgsql stable security definer set search_path=%L as %L&#x27;,&#x27;&#x27;,(select prosrc from pg_proc where oid=&#x27;public.yca_role()&#x27;::regprocedure));
+end $$;
+revoke all on function yca.pre12() from public,anon,authenticated;
+create or replace function public.yca_role() returns text language plpgsql stable security definer set search_path=&#x27;&#x27; as $$
+declare r text:=yca.pre12(); who uuid:=auth.uid();
+begin
+ if r=&#x27;member&#x27; and not exists(select from auth.sessions where user_id=who and id::text=auth.jwt()-&gt;&gt;&#x27;session_id&#x27;) then return &#x27;blocked&#x27;;end if;
+ if r=&#x27;member&#x27; and not exists(select 1 from yca.desk12 t join auth.users u on u.id=who
+ where t.id and u.email_confirmed_at is not null and u.deleted_at is null
+ and t.body-&gt;&#x27;apps&#x27;-&gt;(who::text)-&gt;&gt;&#x27;state&#x27;=&#x27;approved&#x27;
+ and t.body-&gt;&#x27;apps&#x27;-&gt;(who::text)-&gt;&gt;&#x27;email&#x27;=lower(u.email)) then return &#x27;guest&#x27;;end if;
+ return r;
+end $$;
+-- Only the Vercel backend knows this bridge key. Never expose it to client JS.
+create function public.yca_desk12(secret_key text, expected bigint default null, replacement jsonb default null)
+returns jsonb language plpgsql security definer set search_path=&#x27;&#x27; as $$
+declare who uuid:=auth.uid(); r text:=yca.pre12(); addr text; rec yca.desk12%rowtype;
+begin
+ if not exists(select from yca.studio_store where id and bridge=secret_key and length(bridge)=64) then raise exception &#x27;Unavailable&#x27;;end if;
+ if who is null then
+  if auth.role() is distinct from &#x27;anon&#x27; then raise exception &#x27;Unavailable&#x27;;end if;
+ else
+  select lower(email) into addr from auth.users where id=who and deleted_at is null and email_confirmed_at is not null;
+  if addr is null or r is null or r not in (&#x27;admin&#x27;,&#x27;member&#x27;) or not exists(select from auth.sessions where user_id=who and id::text=auth.jwt()-&gt;&gt;&#x27;session_id&#x27;) then raise exception &#x27;Verify sign-in&#x27;;end if;
+ end if;
+ if replacement is not null then
+  if jsonb_typeof(replacement-&gt;&#x27;apps&#x27;) is distinct from &#x27;object&#x27; or octet_length(replacement::text)&gt;3500000 then raise exception &#x27;Review storage&#x27;;end if;
+  update yca.desk12 set body=replacement,rev=rev+1 where id and rev=expected;
+  return jsonb_build_object(&#x27;saved&#x27;,found);
+ end if;
+ select * into strict rec from yca.desk12 where id;
+ return jsonb_build_object(&#x27;who&#x27;,who,&#x27;email&#x27;,addr,&#x27;admin&#x27;,r=&#x27;admin&#x27;,&#x27;rev&#x27;,rec.rev,&#x27;data&#x27;,rec.body,&#x27;session&#x27;,auth.jwt()-&gt;&gt;&#x27;session_id&#x27;,
+ &#x27;locked&#x27;,exists(select from yca.v6_policy where locked),
+ &#x27;verified&#x27;,case when r=&#x27;admin&#x27; then (select coalesce(jsonb_agg(jsonb_build_object(&#x27;email&#x27;,u.email,&#x27;confirmed&#x27;,u.email_confirmed_at is not null,&#x27;created&#x27;,u.created_at)),&#x27;[]&#x27;) from auth.users u where u.deleted_at is null and not exists(select from yca.staff f where f.uid=u.id) and not (rec.body-&gt;&#x27;apps&#x27; ? u.id::text)) end);
+end $$;
+revoke all on function public.yca_desk12(text,bigint,jsonb) from public;
+grant execute on function public.yca_desk12(text,bigint,jsonb) to anon,authenticated;
+select (select count(*) from yca.v5_students) as students,
+(select count(*) from yca.v5_links) as family_links,
+(select count(*) from jsonb_object_keys(body-&gt;&#x27;apps&#x27;)) as applications,
+(select relrowsecurity from pg_class where oid=&#x27;yca.desk12&#x27;::regclass)
+and not has_table_privilege(&#x27;anon&#x27;,&#x27;yca.desk12&#x27;,&#x27;SELECT&#x27;)
+and not has_table_privilege(&#x27;authenticated&#x27;,&#x27;yca.desk12&#x27;,&#x27;UPDATE&#x27;)
+and to_regprocedure(&#x27;public.yca_desk12(text,bigint,jsonb)&#x27;) is not null
+and position(&#x27;yca.pre12&#x27; in pg_get_functiondef(&#x27;public.yca_role()&#x27;::regprocedure))&gt;0 as structural_checks
+from yca.desk12;
+
+rollback;
+</textarea><button onclick="copyBox(this)">Copy entire box</button></details><p>Require no errors. Some editors show only the final rollback. If an error appears, stop. Check the test project and migration prerequisites. Never delete existing tables to force installation.</p><details><summary>B · Install once per database. This saves changes.</summary><textarea readonly spellcheck=false>-- Only on an existing V9–11 database. Rehearse on a private clone first.
+begin;
+set local lock_timeout=&#x27;4s&#x27;;
+select &#x27;public.yca_nine(text,text,jsonb)&#x27;::regprocedure,&#x27;yca.role_before9()&#x27;::regprocedure;
+create table yca.desk12(
+ id boolean primary key default true check(id),
+ rev bigint not null default 0,
+ body jsonb not null default &#x27;{&quot;apps&quot;:{},&quot;log&quot;:[],&quot;queue&quot;:[],&quot;templates&quot;:{}}&#x27;
+);
+alter table yca.desk12 enable row level security;
+revoke all on yca.desk12 from public,anon,authenticated;
+insert into yca.desk12(body)
+select jsonb_build_object(&#x27;apps&#x27;,coalesce(jsonb_object_agg(u.id::text,jsonb_build_object(
+ &#x27;state&#x27;,&#x27;approved&#x27;,&#x27;legacy&#x27;,true,&#x27;email&#x27;,lower(u.email),&#x27;at&#x27;,now(),&#x27;revision&#x27;,1)),&#x27;{}&#x27;::jsonb),
+ &#x27;log&#x27;,&#x27;[]&#x27;::jsonb,&#x27;queue&#x27;,&#x27;[]&#x27;::jsonb,&#x27;templates&#x27;,&#x27;{}&#x27;::jsonb)
+from auth.users u where u.email_confirmed_at is not null and u.deleted_at is null
+and exists(select from yca.v5_links l where l.guardian=u.id and l.address=lower(u.email))
+and not exists(select from yca.staff f where f.uid=u.id);
+do $$ begin
+if (select prolang from pg_proc where oid=&#x27;public.yca_role()&#x27;::regprocedure)&lt;&gt;(select oid from pg_language where lanname=&#x27;plpgsql&#x27;)
+or position(&#x27;role_before9&#x27; in (select prosrc from pg_proc where oid=&#x27;public.yca_role()&#x27;::regprocedure))=0 then raise exception &#x27;Unexpected role function. Stop and review&#x27;;end if;
+execute format(&#x27;create function yca.pre12() returns text language plpgsql stable security definer set search_path=%L as %L&#x27;,&#x27;&#x27;,(select prosrc from pg_proc where oid=&#x27;public.yca_role()&#x27;::regprocedure));
+end $$;
+revoke all on function yca.pre12() from public,anon,authenticated;
+create or replace function public.yca_role() returns text language plpgsql stable security definer set search_path=&#x27;&#x27; as $$
+declare r text:=yca.pre12(); who uuid:=auth.uid();
+begin
+ if r=&#x27;member&#x27; and not exists(select from auth.sessions where user_id=who and id::text=auth.jwt()-&gt;&gt;&#x27;session_id&#x27;) then return &#x27;blocked&#x27;;end if;
+ if r=&#x27;member&#x27; and not exists(select 1 from yca.desk12 t join auth.users u on u.id=who
+ where t.id and u.email_confirmed_at is not null and u.deleted_at is null
+ and t.body-&gt;&#x27;apps&#x27;-&gt;(who::text)-&gt;&gt;&#x27;state&#x27;=&#x27;approved&#x27;
+ and t.body-&gt;&#x27;apps&#x27;-&gt;(who::text)-&gt;&gt;&#x27;email&#x27;=lower(u.email)) then return &#x27;guest&#x27;;end if;
+ return r;
+end $$;
+-- Only the Vercel backend knows this bridge key. Never expose it to client JS.
+create function public.yca_desk12(secret_key text, expected bigint default null, replacement jsonb default null)
+returns jsonb language plpgsql security definer set search_path=&#x27;&#x27; as $$
+declare who uuid:=auth.uid(); r text:=yca.pre12(); addr text; rec yca.desk12%rowtype;
+begin
+ if not exists(select from yca.studio_store where id and bridge=secret_key and length(bridge)=64) then raise exception &#x27;Unavailable&#x27;;end if;
+ if who is null then
+  if auth.role() is distinct from &#x27;anon&#x27; then raise exception &#x27;Unavailable&#x27;;end if;
+ else
+  select lower(email) into addr from auth.users where id=who and deleted_at is null and email_confirmed_at is not null;
+  if addr is null or r is null or r not in (&#x27;admin&#x27;,&#x27;member&#x27;) or not exists(select from auth.sessions where user_id=who and id::text=auth.jwt()-&gt;&gt;&#x27;session_id&#x27;) then raise exception &#x27;Verify sign-in&#x27;;end if;
+ end if;
+ if replacement is not null then
+  if jsonb_typeof(replacement-&gt;&#x27;apps&#x27;) is distinct from &#x27;object&#x27; or octet_length(replacement::text)&gt;3500000 then raise exception &#x27;Review storage&#x27;;end if;
+  update yca.desk12 set body=replacement,rev=rev+1 where id and rev=expected;
+  return jsonb_build_object(&#x27;saved&#x27;,found);
+ end if;
+ select * into strict rec from yca.desk12 where id;
+ return jsonb_build_object(&#x27;who&#x27;,who,&#x27;email&#x27;,addr,&#x27;admin&#x27;,r=&#x27;admin&#x27;,&#x27;rev&#x27;,rec.rev,&#x27;data&#x27;,rec.body,&#x27;session&#x27;,auth.jwt()-&gt;&gt;&#x27;session_id&#x27;,
+ &#x27;locked&#x27;,exists(select from yca.v6_policy where locked),
+ &#x27;verified&#x27;,case when r=&#x27;admin&#x27; then (select coalesce(jsonb_agg(jsonb_build_object(&#x27;email&#x27;,u.email,&#x27;confirmed&#x27;,u.email_confirmed_at is not null,&#x27;created&#x27;,u.created_at)),&#x27;[]&#x27;) from auth.users u where u.deleted_at is null and not exists(select from yca.staff f where f.uid=u.id) and not (rec.body-&gt;&#x27;apps&#x27; ? u.id::text)) end);
+end $$;
+revoke all on function public.yca_desk12(text,bigint,jsonb) from public;
+grant execute on function public.yca_desk12(text,bigint,jsonb) to anon,authenticated;
+notify pgrst,&#x27;reload schema&#x27;;
+commit;
+</textarea><button onclick="copyBox(this)">Copy entire box</button></details><details><summary>C · Verify after installation. Read only.</summary><textarea readonly spellcheck=false>select (select count(*) from yca.v5_students) as students,
+(select count(*) from yca.v5_links) as family_links,
+(select count(*) from jsonb_object_keys(body-&gt;&#x27;apps&#x27;)) as applications,
+(select relrowsecurity from pg_class where oid=&#x27;yca.desk12&#x27;::regclass)
+and not has_table_privilege(&#x27;anon&#x27;,&#x27;yca.desk12&#x27;,&#x27;SELECT&#x27;)
+and not has_table_privilege(&#x27;authenticated&#x27;,&#x27;yca.desk12&#x27;,&#x27;UPDATE&#x27;)
+and to_regprocedure(&#x27;public.yca_desk12(text,bigint,jsonb)&#x27;) is not null
+and position(&#x27;yca.pre12&#x27; in pg_get_functiondef(&#x27;public.yca_role()&#x27;::regprocedure))&gt;0 as structural_checks
+from yca.desk12;
+</textarea><button onclick="copyBox(this)">Copy entire box</button></details><p>Require one row and <b>structural_checks = true</b>. Compare student and family link counts with your backup. Applications count guardian accounts, so siblings can share one. This check cannot prove access rules by itself.</p></section><section><h2>3　Upload only the Academy folder</h2><ol><li>Unzip the upload. Open your GitHub repository at the top level, where Academy already appears. Create a branch named academy-12. Choose Add file → Upload files. Drag the extracted <b>Academy</b> folder, including tests. Keep Database, Tests, Email, guides and ZIP private on your computer.</li><li>Check for <code>Academy/api/session.js</code>, <code>Academy/public/desk.html</code>, <code>Academy/studio/engine.gz</code> and <code>Academy/tests/session12.cjs</code>. Cancel if you see Academy/Academy. Commit to the branch. Do not merge yet.</li><li>Vercel test project → use that branch. Root <b>Academy</b>, preset Other. The included vercel.json specifies <code>node build.mjs</code>, output <code>dist</code> and the existing daily renewal job. Keep working overrides unchanged. Use Node 22 or 24. Check the build log for YUNLIN STUDIO 12.</li><li>Set SUPABASE_URL without a trailing slash, SUPABASE_PUBLISHABLE_KEY and the matching private STUDIO_KEY for the test database. Set ACADEMY_URL to the test HTTPS origin. Keep DESK_SEND, DESK_AI and SEND_REMINDERS at NO for testing. Never copy production secrets into GitHub.</li><li>In Supabase Auth, enable Confirm email, set Site URL to the HTTPS test origin without a trailing slash, allow the exact return URL and use a private test mailbox. Open the test website and follow the audit checklist.</li></ol></section><section><h2>4　Academy email sender</h2><ol><li>Keep your website at <code>https://yunlin-chess-academy.vercel.app</code>. Your sending domain can be different. In Resend → Domains, verify a domain or subdomain whose DNS you control. Do not enter vercel.app or a website URL. Without a verified sending domain, postpone public email launch.</li><li>In Supabase → Authentication → Email → SMTP Settings, enable custom SMTP. Sender name <b>Yunlin Chess Academy</b>. Sender address must use the verified domain. Host <b>smtp.resend.com</b>, port <b>465</b>, username <b>resend</b>, password a private Resend sending API key. Disable link tracking. Keep email confirmation enabled.</li><li>In Authentication → Email → Templates, choose Confirm signup, Reset password and Change email address respectively. Enter the suggested subject and paste each matching HTML box into the body. Save and test each with a controlled address. Verification links can still pass through Supabase. SMTP controls the visible sender.</li><li>Vercel’s RESEND_API_KEY and ACADEMY_FROM handle website notices separately. Adding them alone does not change Auth emails.</li></ol><details><summary>Confirm · Subject — Yunlin Chess Academy | Verify your email · 驗證電子郵件</summary><textarea readonly spellcheck=false>&lt;div style=&quot;background:#f6f3eb;padding:22px;font:16px/1.65 Arial,sans-serif;color:#153d31&quot;&gt;&lt;div style=&quot;max-width:540px;margin:auto;background:white;padding:24px;border-top:6px solid #ffce44&quot;&gt;&lt;img width=&quot;56&quot; alt=&quot;YCA&quot; src=&quot;{{ .SiteURL }}/logo.webp&quot;&gt;&lt;h2&gt;Yunlin Chess Academy&lt;br&gt;雲林西洋棋學院&lt;/h2&gt;&lt;h3&gt;Verify your email · 驗證電子郵件&lt;/h3&gt;&lt;p&gt;After verification, complete your family application. Your coach will review it before lessons open.&lt;br&gt;驗證後請填寫家庭申請表，待教練審核並確認上課資格。&lt;/p&gt;&lt;p&gt;&lt;a style=&quot;display:inline-block;background:#143d31;color:white;padding:12px 18px;border-radius:10px&quot; href=&quot;{{ .ConfirmationURL }}&quot;&gt;Verify email · 驗證信箱&lt;/a&gt;&lt;/p&gt;&lt;p&gt;If you did not request this, ignore this email. Never share this link.&lt;br&gt;若非本人申請，請忽略此信。請勿轉寄此連結。&lt;/p&gt;&lt;/div&gt;&lt;/div&gt;</textarea><button onclick="copyBox(this)">Copy entire box</button></details><details><summary>Recovery · Subject — Yunlin Chess Academy | Reset your password · 重設密碼</summary><textarea readonly spellcheck=false>&lt;div style=&quot;background:#f6f3eb;padding:22px;font:16px/1.65 Arial,sans-serif;color:#153d31&quot;&gt;&lt;div style=&quot;max-width:540px;margin:auto;background:white;padding:24px;border-top:6px solid #ffce44&quot;&gt;&lt;img width=&quot;56&quot; alt=&quot;YCA&quot; src=&quot;{{ .SiteURL }}/logo.webp&quot;&gt;&lt;h2&gt;Yunlin Chess Academy&lt;br&gt;雲林西洋棋學院&lt;/h2&gt;&lt;h3&gt;Reset your password · 重設密碼&lt;/h3&gt;&lt;p&gt;Choose a new password on the Academy website.&lt;br&gt;請至學院網站設定新密碼。&lt;/p&gt;&lt;p&gt;&lt;a style=&quot;display:inline-block;background:#143d31;color:white;padding:12px 18px;border-radius:10px&quot; href=&quot;{{ .SiteURL }}/#reset={{ .TokenHash }}&quot;&gt;Reset password · 重設密碼&lt;/a&gt;&lt;/p&gt;&lt;p&gt;If you did not request this, ignore this email. Never share this link.&lt;br&gt;若非本人申請，請忽略此信。請勿轉寄此連結。&lt;/p&gt;&lt;/div&gt;&lt;/div&gt;</textarea><button onclick="copyBox(this)">Copy entire box</button></details><details><summary>Change · Subject — Yunlin Chess Academy | Confirm your email change · 確認變更信箱</summary><textarea readonly spellcheck=false>&lt;div style=&quot;background:#f6f3eb;padding:22px;font:16px/1.65 Arial,sans-serif;color:#153d31&quot;&gt;&lt;div style=&quot;max-width:540px;margin:auto;background:white;padding:24px;border-top:6px solid #ffce44&quot;&gt;&lt;img width=&quot;56&quot; alt=&quot;YCA&quot; src=&quot;{{ .SiteURL }}/logo.webp&quot;&gt;&lt;h2&gt;Yunlin Chess Academy&lt;br&gt;雲林西洋棋學院&lt;/h2&gt;&lt;h3&gt;Confirm your email change · 確認變更信箱&lt;/h3&gt;&lt;p&gt;Confirm the requested email change. Please contact your coach to review family links.&lt;br&gt;請確認變更電子郵件，並聯絡教練確認學生帳戶連結。&lt;/p&gt;&lt;p&gt;&lt;a style=&quot;display:inline-block;background:#143d31;color:white;padding:12px 18px;border-radius:10px&quot; href=&quot;{{ .ConfirmationURL }}&quot;&gt;Confirm change · 確認變更&lt;/a&gt;&lt;/p&gt;&lt;p&gt;If you did not request this, ignore this email. Never share this link.&lt;br&gt;若非本人申請，請忽略此信。請勿轉寄此連結。&lt;/p&gt;&lt;/div&gt;&lt;/div&gt;</textarea><button onclick="copyBox(this)">Copy entire box</button></details><p><a href="https://resend.com/docs/send-with-supabase-smtp">Resend SMTP instructions</a> · <a href="https://supabase.com/docs/guides/auth/auth-email-templates">Supabase templates</a></p></section><section><h2>5　Coach workflow after a test application</h2><ol><li>Sign in as administrator → Manage academy → Family access → Review applications. Direct path <code>/desk.html</code>. Choose Applications and open the guardian’s name. Check email, phone and relationship independently.</li><li>Choose Link or create student. Select the existing record whenever possible. Create a student only if the record is genuinely new. Confirm the exact adult and child. Repeat for siblings.</li><li>Record the real payment or authorised trial in the existing tools. Use <b>Approve &amp; check active link</b> to require at least one active student. Review every sibling separately. Ordinary Approve allows a dashboard even if no classes remain. Approval never records payment.</li><li>For missing information add a short note and choose Request information. The applicant can revise the form. To pause access select Suspend. Verify in a separate family browser. Admin controls are in English.</li><li>For announcements, the adult must save announcement permission in My dashboard and opt into a delivery channel in Family. In Applications &amp; messages → Messages choose recipients, preview, and confirm only when ready. The old renewal preference is separate. History shows provider acceptance, not proof of reading.</li></ol></section><section><h2>6　Production only after every release check passes</h2><ol><li>Plan a short maintenance window. Stop signups and writes temporarily. Keep the V11 variables, including your existing CRON_SECRET with no spaces. Pause SEND_REMINDERS during the cutover. Redeploy to apply variable changes.</li><li>Repeat B once and C on the backed-up live V11 project. Merge the reviewed branch to main. Check Production is Ready. Set ACADEMY_URL and Supabase Site URL to <code>https://yunlin-chess-academy.vercel.app</code>. Do not add /#/home. Recheck SMTP and templates.</li><li>Keep new settings off initially. <b>DESK_SEND=YES</b> allows confirmed desk messages and queue processing in production. <b>DESK_AI=YES</b> separately enables paid admin translation with OPENAI_API_KEY and OPENAI_MODEL. Optional ACADEMY_REPLY_TO sets replies for desk emails. Omitted switches are off. Redeploy after changes.</li><li>Review the queue before enabling delivery. Settings controls decision emails and admin LINE alerts. The daily queue needs DESK_SEND=YES and SEND_REMINDERS=YES. Re-enable existing renewal preferences separately in /family.html → Reminders &amp; limits. The one /api/renew schedule is daily around 19:00 Taiwan. Scheduled notices wait until an available run. Manual processing can send all due notices.</li><li>Repeat checks with an account you control. Reopen registrations only after checks pass. If a check fails, keep writes and delivery paused. Restore the previous deployment, database snapshot and Auth settings together. Recovery_only.sql restores only the old role function and removes the approval gate. It is not a full rollback. Never rerun the installer over existing V12 objects.</li></ol></section><section><h2>7　Parent instructions · 家長說明</h2><ol><li>Open the Academy website. Select <b>Sign in → Register</b>. Use a parent email and a password of at least 12 characters.<br>在學院網站選擇「會員登入 → 註冊」，使用家長信箱，密碼至少 12 個字元。</li><li>Check your email. Select Verify email and continue with the correct account. If needed, sign in once. Check spam or use Resend verification.<br>請收信並驗證信箱，確認帳戶後繼續。必要時請登入。若沒收到，請查看垃圾郵件或重寄驗證信。</li><li>Open My dashboard. Enter your contact information, relationship and each student’s name, grade or age group and chess experience. Use Add sibling for another child. Submit once.<br>進入會員中心，填寫聯絡方式、與學生的關係、每位學生的姓名、年級或年齡層及棋力。可新增兄弟姊妹，再送出審核。</li><li>Wait for coach approval. Use Refresh status. If asked for information, correct the application and resubmit. Do not register again.<br>請等待教練審核。可重新整理查看進度。若需要補件，請修改後重新送出，不必重新註冊。</li><li>After approval, check each child’s remaining lessons. A linked active student can open Play chess and Lessons & homework. Contact the coach about missing students or payments.<br>核准後請確認每位學生的剩餘堂數。已連結且資格有效的學生可下棋及使用課程與作業。如有缺漏，請聯絡教練。</li><li>Set optional permissions in My dashboard. Use Family for LINE and email preferences. Sign out on shared devices.<br>可在會員中心選擇是否同意 AI 輔助及學院公告，並在家庭專區設定 LINE 或電子郵件。使用共用裝置後請登出。</li></ol></section><script>async function copyBox(b){const a=b.previousElementSibling;a.select();try{await navigator.clipboard.writeText(a.value);b.textContent='Copied'}catch{b.textContent='Selected · press ⌘C or Ctrl+C'}}</script></body></html>

@@ -150,7 +150,7 @@ function site(d,slug='home',asMember=role!=='guest'){
  d=normal(d);let p=d.pages.find(x=>x.slug===slug),h={...d.theme,...p?.style}
  let links=d.pages.filter(x=>x.menu!=='no').map(x=>'<a '+(x===p?'aria-current="page"':'')+' href="#/'+e(x.slug)+'">'+e(x[lang])+'</a>').join('')
  let brand='<a class=brand href="#/home"><img class=crest src="'+logo(h)+'" alt="Yunlin Chess Academy"><span>'+e(h.name)+'<small>'+e(h.nameEn)+'</small></span></a>'
- let header='<div class="line '+(h.header==='stacked'?'stacked':'')+'"><header>'+brand+'<nav>'+links+(asMember?'<a href="/classroom.html">'+t('西洋棋教室','Chess Studio')+'</a>':'')+'</nav><div class=actions><button class=quiet onclick="language()">'+t('EN','中文')+'</button><button class=dark onclick="account()">'+(!asMember?t('會員登入','Sign in'):t('我的帳戶','My account'))+'</button></div></header></div>'
+ let header='<div class="line '+(h.header==='stacked'?'stacked':'')+'"><header>'+brand+'<nav>'+links+(asMember?'<a href="/classroom.html">'+t('西洋棋教室','Chess Studio')+'</a>':'')+'</nav><div class=actions><button class=quiet onclick="language()">'+t('EN','中文')+'</button><button class=dark onclick="account()">'+(!asMember?(typeof getSession==='function'&&getSession()?t('申請進度','Application status'):t('會員登入','Sign in')):t('我的帳戶','My account'))+'</button></div></header></div>'
  let content=p?p.blocks.map((b,i)=>{
  if(b.kind==='product')return (p.blocks[i-1]?.kind==='product'?'':'<section class=products>')+card(b,i)+(p.blocks[i+1]?.kind==='product'?'':'</section>')
  let v=b[lang],title=e(v.title),body=e(v.body),image=pic(b.image),label=e(lang==='zh'?b.ctaZh:b.ctaEn),url=safeUrl(b.url)
@@ -192,18 +192,21 @@ try{
  let c=await auth(base+'/challenge',{},token)
  let result=await auth(base+'/verify',{challenge_id:c.id,code:f.code},token)
  if(!result.user)result.user=u
- remember(result);location.replace(await rpc('role')==='admin'?'/coach.html':'/')
+ await remember(result);location.replace(await rpc('role')==='admin'?'/coach.html':'/')
  })
 }catch(err){feedback(err.message)}}
 
 function account(mode='login'){
 if(getSession()){
-modal(t('我的帳戶','My account'),'<p>'+e(getSession().email)+'</p><nav style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0"><a class="btn" href="/family.html">'+t('續課與學習報告','Renewals & reports')+'</a><a class="btn" href="/chess.html">'+t('下棋','Play chess')+'</a><a class="btn" href="/classroom.html#lessons">'+t('我的課程','My lessons')+'</a><a class="btn" href="/chess.html#live">'+t('會員對戰與比賽','Member games & cups')+'</a></nav><div class=actions>'+button(t('家庭專區','My family'),'myFamily()','')+button(t('收件匣','Inbox'),'inbox()','')+(role==='member'?button(t('報名與申請','Request desk'),'application6()'):'')+((staff()||role==='verify')?button('Authenticator','security6()'):'')+(role==='admin'?button('Send message','sendMail()')+'<a href="coach.html">Manage academy</a>':'')+(staff()?button('Admin panel','dlg.close();editor()'):'')+button(t('登出','Sign out'),'signout()','dark')+'</div>');return}
+if(role==='guest'){location.assign('/desk.html');return}
+modal(t('我的帳戶','My account'),'<p>'+e(getSession().email)+'</p><nav style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0"><a class="btn" href="/desk.html">'+t('會員中心','My dashboard')+'</a><a class="btn" href="/family.html">'+t('續課與學習報告','Renewals & reports')+'</a><a class="btn" href="/chess.html">'+t('下棋','Play chess')+'</a><a class="btn" href="/classroom.html#lessons">'+t('我的課程','My lessons')+'</a><a class="btn" href="/chess.html#live">'+t('會員對戰與比賽','Member games & cups')+'</a></nav><div class=actions>'+button(t('家庭專區','My family'),'myFamily()','')+button(t('收件匣','Inbox'),'inbox()','')+(role==='member'?button(t('報名與申請','Request desk'),'application6()'):'')+((staff()||role==='verify')?button('Authenticator','security6()'):'')+(role==='admin'?button('Send message','sendMail()')+'<a href="coach.html">Manage academy</a>':'')+(staff()?button('Admin panel','dlg.close();editor()'):'')+button(t('登出','Sign out'),'signout()','dark')+'</div>');return}
+if(mode==='resend')return modal(t('重寄驗證信','Resend verification'),'<label>Email<input type=email name=email required></label>',t('寄出','Send'),async f=>{await auth('resend',{type:'signup',email:f.email});feedback(t('請查看信箱','Check your inbox if verification is pending.'))})
 let forgot=mode==='forgot',signup=mode==='signup',title=forgot?t('忘記密碼','Forgot password'):signup?t('建立帳戶','Create account'):t('會員登入','Sign in')
-modal(title,'<label>'+t('電子郵件','Email')+'<input name=email type=email required autocomplete=email></label>'+(forgot?'<p>'+t('我們會將重設連結寄到您的信箱。','We’ll email a password reset link.')+'</p>':'<label>'+t('密碼','Password')+(signup?' (12+)':'')+'<input name=password type=password '+(signup?'minlength=12 autocomplete=new-password':'autocomplete=current-password')+' required></label>')+'<div class=actions>'+(mode==='login'?button(t('忘記密碼？','Forgot password?'),"account('forgot')")+button(t('註冊','Register'),"account('signup')"):button(t('返回登入','Back to sign in'),"account()"))+'</div>',forgot?t('寄送連結','Send reset link'):title,async f=>{
+modal(title,'<label>'+t('電子郵件','Email')+'<input name=email type=email required autocomplete=email></label>'+(forgot?'<p>'+t('我們會將重設連結寄到您的信箱。','We’ll email a password reset link.')+'</p>':'<label>'+t('密碼','Password')+(signup?' (12+)':'')+'<input name=password type=password '+(signup?'minlength=12 autocomplete=new-password':'autocomplete=current-password')+' required></label>')+'<div class=actions>'+(signup?'<label>'+t('確認密碼','Confirm password')+'<input type=password required name=repeat autocomplete=new-password></label><p>'+t('驗證信箱後，填寫家庭資料，等待審核。','Verify your email, then complete your family application for approval.')+'</p>':'')+(mode==='login'?'<label><input style="width:auto" type=checkbox name=stay> '+t('私人裝置記住登入（閒置15分鐘後登出）','Remember on a private device (15 min idle limit)')+'</label>'+button(t('忘記密碼？','Forgot password?'),"account('forgot')")+button(t('註冊','Register'),"account('signup')")+button(t('重寄驗證信','Resend verification'),"account('resend')"):button(t('返回登入','Back to sign in'),"account()"))+'</div>',forgot?t('寄送連結','Send reset link'):title,async f=>{
 if(forgot){await auth('recover',{email:f.email});feedback(t('如果帳戶存在，請查收電子郵件與垃圾郵件。','If the account exists, check your email and spam folder.'));return}
-let a=await auth(signup?'signup':'token?grant_type=password',f)
-if(a.access_token){remember(a);location.replace(await rpc('role')==='admin'?'/coach.html':'/')}else feedback(t('請先點選電子郵件中的確認連結，再登入。','Confirm the email link, then sign in.'))})}
+if(signup&&f.password!==f.repeat)throw Error(t('密碼不一致','Passwords do not match'))
+let a=await auth(signup?'signup':'token?grant_type=password',{email:f.email,password:f.password})
+if(a.access_token){await remember(a,!!f.stay);let r=await rpc('role');let next=sessionStorage.getItem('next12');sessionStorage.removeItem('next12');location.replace(r==='verify'?'/#security6':r==='admin'?'/coach.html':r==='designer'?'/':r==='member'&&/^\/(chess|family|classroom|desk)\.html(#[a-z0-9-]*)?$/i.test(next)?next:'/desk.html')}else feedback(t('請先點選電子郵件中的確認連結，再登入。','Confirm the email link, then sign in.'))})}
 async function inbox(mark=null){try{let a=await rpc('inbox',{mark});modal(t('收件匣','Inbox'),a.length?a.map(m=>'<article><strong>'+e(m.subject)+'</strong><br><small>'+e(new Date(m.sent).toLocaleString())+'</small><p>'+e(m.body)+'</p>'+(m.opened?'':button(t('標為已讀','Mark read'),'inbox('+Number(m.id)+')'))+'</article>').join(''):'<p>'+t('目前沒有訊息。','No messages yet.')+'</p>')}catch(err){alert(err.message)}}
 function sendMail(){modal('New website message','<label>Confirmed member email<input type=email name=address required></label><label>Subject<input name=title maxlength=160 required></label><label>Message<textarea name=message rows=6 maxlength=5000 required></textarea></label><small>Delivered inside this website only.</small>','Send to inbox',async f=>{if(!confirm('Send to '+f.address+'?'))return;await rpc('send',f);modal('Delivered','<p>Message saved to the member inbox.</p>')})}
 function reset(hash,token){
@@ -212,13 +215,18 @@ if(f.p!==f.q)throw Error(t('密碼不一致','Passwords do not match'))
 if(!token)token=(await auth('verify',{type:'recovery',token_hash:hash}))?.access_token
 if(!token)throw Error(t('請重新申請重設連結。','Request a new reset link.'))
 await auth('user',{password:f.p},token,'PUT')
-await auth('logout',null,token).catch(()=>{});token=null;sessionStorage.removeItem('yca');feedback(t('密碼已更新，請重新登入。','Password updated. Sign in again.'))})}
+await auth('logout',null,token).catch(()=>{});token=null;await clear12();feedback(t('密碼已更新，請重新登入。','Password updated. Sign in again.'))})}
 async function boot(){let h=new URLSearchParams(location.hash.slice(1))
 if(['access_token','reset','error','error_description'].some(k=>h.has(k))){
-history.replaceState(null,'',location.pathname);sessionStorage.removeItem('yca')
+history.replaceState(null,'',location.pathname);await clear12()
+if(h.get('type')==='signup'&&h.get('access_token')&&h.get('refresh_token')){
+try{
+const a=h.get('access_token'),u=await auth('user',null,a,'GET')
+if(u.email_confirmed_at&&confirm("Continue as · 確認登入 "+u.email+"?")){await remember({access_token:a,refresh_token:h.get('refresh_token'),user:u});location.replace('/desk.html#verified');return}}catch{feedback('Please sign in to confirm your account. 請重新登入。');return}
+}
 if(h.get('reset')||(h.get('type')==='recovery'&&h.get('access_token')))reset(h.get('reset'),h.get('access_token'))
 else feedback(h.has('error')||h.has('error_description')?t('連結失效，請重新申請。','Link expired. Request a fresh link.'):t('電子郵件已確認，請登入。','Email confirmed. Please sign in.'))}
-await loadSite();if(role==='verify'||location.hash==='#security6'&&staff())return security6();if(location.hash==='#inbox11'&&role!=='guest')return inbox();if(location.hash==='#edit-site'&&staff())await editor()}
+await loadSite();if(location.hash==='#account12'&&getSession())return account();if(location.hash==='#signin'&&!getSession())return account();if(location.hash==='#register'&&!getSession())return account('signup');if(role==='verify'||location.hash==='#security6'&&staff())return security6();if(location.hash==='#inbox11'&&role!=='guest')return inbox();if(location.hash==='#edit-site'&&staff())await editor()}
 
 let pi=0,tab='Pages',device='Desktop',view='Draft',publishing=false,toastTimer
 const demo=!!window.demoAssets

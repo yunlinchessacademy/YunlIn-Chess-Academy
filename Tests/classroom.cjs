@@ -1,0 +1,22 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm')
+const nodes={},get=id=>nodes[id]??={value:'',classList:{toggle(){},remove(){},add(){}},querySelectorAll:()=>[]}
+let ctx=vm.createContext({window:{addEventListener(){}},location:{hash:''},localStorage:{},document:{getElementById:get,addEventListener(){},body:get('body')},setInterval:()=>1,setTimeout:(r)=>r(),clearInterval(){},clearTimeout(){},Date,TextEncoder,confirm:()=>true,prompt:()=> 'Q',console,sessionStorage:{getItem:()=>null},structuredClone})
+let run=s=>vm.runInContext(s,ctx)
+for(let f of ['auth','rules','fen','pieces10','course10','classroom'])run(fs.readFileSync(__dirname+'/../Academy/public/'+f+'.js','utf8'))
+;(async()=>{
+await new Promise(setImmediate)
+run("hub={admin:true,perm:{study:true},people:{},library:[],profiles:{},lessons:[],scores:{},bytes:0};home10('teacher');startEditor(example10());preview10(editor)")
+assert.match(get('board').innerHTML,/data-sq="h8"/)
+const cmd=s=>run("act10('"+s+"')"),tap=s=>run("tap10('"+s+"')")
+await tap('h8');await cmd('check');await cmd('next')
+await tap('f6');await tap('g7');await cmd('check');await cmd('next')
+await cmd('choice:1');await cmd('next');await tap('g6');await tap('g7');await cmd('next')
+assert.match(get('view').innerHTML,/Independent/)
+await cmd('back');run('startEditor()')
+await tap('e2');await tap('e4');await tap('e7');await tap('e5');await cmd('keep')
+assert.equal(run('current().lines[0].join()'),'e2e4,e7e5')
+await cmd('place');await cmd('empty')
+for(let [p,k] of [['wk','f6'],['wq','g6'],['bk','h8']]){await cmd('piece:'+p);await tap(k)}
+await cmd('use');assert.equal(run('current().fen'),run('mate10'))
+console.log('Simulated student and coach screens passed · KPC and manual board creation')
+})().catch(e=>{console.error(e);process.exit(1)})

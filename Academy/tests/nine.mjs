@@ -20,6 +20,7 @@ assert.equal(n.board(file).moves.length,2);assert.throws(()=>n.board({...file,mo
 Object.assign(process.env,{SUPABASE_URL:'https://mock.supabase.co',STUDIO_KEY:'a'.repeat(64),SUPABASE_PUBLISHABLE_KEY:'test',ACADEMY_URL:'https://example.org',ACADEMY_FROM:'test@example.org',RESEND_API_KEY:'mock',LINE_CHANNEL_ACCESS_TOKEN:'mock'})
 let delivered=[],cfg=1
 global.fetch=async(url,params)=>{
+ if(url.endsWith('yca_desk12'))return Response.json({data:{apps:{guardian:{state:'approved',email:'test@example.org'}}}})
  let q=JSON.parse(params.body),admin=params.headers.Authorization==='Bearer admin'
  if(!url.includes('mock.supabase.co')){
  assert(!params.body.includes('Student'));delivered.push(url);return Response.json({ok:true})

@@ -9,6 +9,7 @@ const cap=x=>'<div class="grid">'+num('Saved games','games',x.games,200)+num('St
 let root,child,filter='all',tab='members',working=false
 async function call(action,args={}){
  const t=await access()
+ if(!t){sessionStorage.setItem('next12',location.pathname);location.replace('/#signin')}
  if(!t)throw Error('Open Academy and sign in in this tab. 請先在此分頁登入。')
  let r=await fetch('/api/nine',{method:'POST',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({action,...args})})
  let a=await r.json();if(!r.ok)throw Error(a.error||'Refresh and try again');return a
@@ -17,6 +18,7 @@ function menu(){
  nav.innerHTML=(root.admin?'<a href="/coach.html">← Manage academy</a>':'')+button(root.admin?'Members':'My family 家庭專區','members',tab==='members'?'on':'')+(root.admin?button('Reminders & limits','options',tab==='options'?'on':'')+button('Security log','security',tab==='security'?'on':''):'')
 }
 async function home(){
+ if(location.protocol==='https:'&&getSession()&&await rpc('role')==='guest'){location.replace('/desk.html#access');return}
  child=null;root=await call('get');menu()
  if(!root.admin||tab==='members')return members()
  if(tab==='options')return options()

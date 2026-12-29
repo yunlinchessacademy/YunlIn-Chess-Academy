@@ -36,8 +36,10 @@ function showBoard(m=boardMap){
 function clear10(){paint=[];selected='';high=[];drag=''}
 async function transport10(q){
  let token=await access()
+ if(!token&&location.protocol==="https:"){sessionStorage.setItem("next12",location.pathname+location.hash);location.replace("/#signin")}
  if(!token)throw Error(T('Please sign in to the Academy in this tab.','請在此分頁登入學院。'))
  let r=await fetch('/api/studio',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(q),signal:AbortSignal.timeout(26000)})
+ if(r.status===403&&q.action!=='ask'){location.assign('/desk.html#access');throw Error('Check your membership')}
  if(!r.ok)throw Error((await r.json().catch(()=>null))?.error||'HTTP '+r.status)
  return q.action==='engine'&& !r.headers.get('content-type')?.includes('json')?r.blob():r.json()
 }

@@ -27,6 +27,7 @@
     }
   ],
   "functions": {
+    "api/desk.js":{"maxDuration":60},
     "api/studio.js": {
       "includeFiles": "studio/engine.gz"
     },
