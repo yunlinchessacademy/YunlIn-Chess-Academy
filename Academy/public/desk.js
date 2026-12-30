@@ -108,10 +108,16 @@ function member(){
  if(!state.children.length)html+='<section>'+t('Ask the coach to link your student record or check a suspension.','請教練連結學生資料或確認是否暫停使用。')+'</section>'
  for(const c of state.children){
  let m=c.summary||{}
- html+='<section><span class="tag">'+(c.active?t('Active','有效'):c.mode==='Limited'?t('Limited access','有限權限'):m.due>0?t('Payment pending','待付款'):m.left<=0?t('Renewal needed','請續課'):t('Check expiry with coach','請教練確認期限'))+'</span><h2>'+e(c.name)+'</h2><div class="grid"><article>'+t('Classes remaining','剩餘堂數')+'<h2>'+e(m.left)+'</h2></article><article>'+t('Balance due','待付金額')+'<h2>NT$ '+e(m.due)+'</h2></article><article>LINE<h2>'+(c.linked?t('Linked','已連結'):t('Link in Family','請至家庭專區連結'))+'</h2></article></div></section>'
+ if(!c.active){
+ const today13=new Date(Date.now()+28800000).toISOString().slice(0,10)
+ const reason=c.mode==='Paused'?t('Membership paused','會籍已暫停'):c.start>today13?t('Starts on ','開始日期 ')+c.start:c.mode==='Limited'?t('Learning access paused','學習權限暫停'):m.due>0?t('Payment due','尚待付款'):t('Membership expired or inactive','會籍已到期或尚未啟用')
+ html+='<section><h2>'+e(c.name)+' · '+e(reason)+'</h2><p>'+t('You are signed in. Your progress is saved. Contact the coach to renew or check your payment.','您已登入，學習進度已保留。請聯絡教練續課或確認付款。')+'</p>'+link(t('Renew or contact coach','續課或聯絡教練'),'/family.html')+' '+link(t('My account','我的帳戶'),'/#account12')+'</section>'
+ }
+
+ html+='<section><span class="tag">'+(c.active?t('Active','有效'):c.mode==='Paused'?t('Paused','已暫停'):c.mode==='Limited'?t('Limited access','有限權限'):m.due>0?t('Payment pending','待付款'):m.left<=0?t('Renewal needed','請續課'):t('Check expiry with coach','請教練確認期限'))+'</span><h2>'+e(c.name)+'</h2><div class="grid"><article>'+t('Classes remaining','剩餘堂數')+'<h2>'+e(m.left)+'</h2></article><article>'+t('Balance due','待付金額')+'<h2>NT$ '+e(m.due)+'</h2></article><article>LINE<h2>'+(c.linked?t('Linked','已連結'):t('Link in Family','請至家庭專區連結'))+'</h2></article></div></section>'
  }
  html+='<div class="row">'+link(t('Family, LINE & reports','家庭、LINE 與報告'),'/family.html')+link(t('My account & history','帳戶及紀錄'),'/#account12')
- if(state.children.some(c=>c.active))html+=link(t('Play chess','下棋'),'/chess.html')+link(t('Lessons & homework','課程與作業'),'/classroom.html#lessons')
+ if(state.children.some(c=>c.active&&c.studio!==false))html+=link(t('Play chess','下棋'),'/chess.html')+link(t('Lessons & homework','課程與作業'),'/classroom.html#lessons')
  html+='</div>'
  if(location.hash==='#access')html+='<section>'+t('If your account is active, ask your coach about the release date or restrictions for this activity.','若帳戶有效，請詢問教練活動開放時間及權限。')+'</section>'
  }else html+='<section>'+t('You are signed in. Your coach can review your registration. Check back here for updates.','已登入。教練可審核您的申請，請回此頁查看結果。')+'</section>'
@@ -122,7 +128,7 @@ function admin(){
  const pending=apps().filter(([,a])=>a.state==='pending').length
  tabs.innerHTML=link('← Manage academy','/coach.html')+['Applications','Rules','Messages','History','Settings'].map(k=>btn(k+(k==='Applications'?' · '+pending:''),'tab:'+k,k===tab?'on':'')).join('')+link('Family access','/coach.html#14')+link('Reminders','/family.html')
  if(tab==='Applications'){
- page.innerHTML='<h1>Users &amp; registrations</h1><div class="grid">'+field('Find a family','filter','',false,'search')+sel('Status','status',[['','All'],...Object.keys(labels).map(k=>[k,labels[k][0]]),['new','New · last 7 days'],['unverified','Awaiting email'],['incomplete','Verified · incomplete'],['unlinked','Unlinked'],['active','Active'],['payment','Balance due'],['soon','Expiring · 1–2 classes'],['expired','No credits']])+'</div><div id="waiting"></div><div id="rows"></div>'
+ page.innerHTML='<h1>Users &amp; registrations</h1><section class="row">'+btn('Review · '+pending,'filter13:pending')+btn('Unverified · '+state.waiting.filter(w=>!w.confirmed).length,'filter13:unverified')+btn('Incomplete · '+state.waiting.filter(w=>w.confirmed).length,'filter13:incomplete')+btn('Failed messages · '+state.queue.filter(j=>j.state==='failed').length,'tab:History')+link('Manage memberships','/coach.html#1')+link('Authenticator','/#security6')+'</section><div class="grid">'+field('Find a family','filter','',false,'search')+sel('Status','status',[['','All'],...Object.keys(labels).map(k=>[k,labels[k][0]]),['new','New · last 7 days'],['unverified','Awaiting email'],['incomplete','Verified · incomplete'],['unlinked','Unlinked'],['active','Active'],['payment','Balance due'],['soon','Expiring · 1–2 classes'],['expired','No credits']])+'</div><div id="waiting"></div><div id="rows"></div>'
  $('filter').oninput=$('status').onchange=rows;rows()
  }else if(tab==='Rules')editor121()
  else if(tab==='Messages')composer()
@@ -132,12 +138,12 @@ function admin(){
 }
 function rows(){
  const q=val('filter').toLowerCase(),status=val('status')
- $('waiting').innerHTML=state.waiting.map((w,i)=>!String(w.email).toLowerCase().includes(q)||status&&!(status==='new'&&Date.now()-Date.parse(w.created)<604800000)&&status!=='unlinked'&&status!==(w.confirmed?'incomplete':'unverified')?'':'<section><strong>'+e(w.email)+'</strong><p>'+(w.confirmed?'Verified · sign in to complete the form':w.submitted?'Registration received · awaiting email':'Email unverified')+'</p>'+btn(w.confirmed?'Send password reset':'Resend verification','resend:'+i)+'</section>').join('')
+ $('waiting').innerHTML=state.waiting.map((w,i)=>!String(w.email).toLowerCase().includes(q)||status&&!(status==='new'&&Date.now()-Date.parse(w.created)<604800000)&&status!=='unlinked'&&status!==(w.confirmed?'incomplete':'unverified')?'':'<section><strong>'+e(w.email)+'</strong><p>'+(w.confirmed?'Verified · sign in to complete the form':w.submitted?'Registration received · awaiting email':'Email unverified')+'</p>'+(!w.confirmed&&state.manual13?btn('Confirm email manually','verify13:'+i):'')+btn(w.confirmed?'Send password reset':'Resend verification','resend:'+i)+'</section>').join('')
  $('rows').innerHTML=apps().map(([id,b])=>{
  const p=b.profile||{},kids=state.children.filter(c=>c.uid===id)
  const match={new:Date.now()-Date.parse(b.at)<604800000,payment:kids.some(c=>c.due>0),unlinked:!kids.length,active:b.state==='approved'&&kids.some(c=>c.active),soon:kids.some(c=>c.left>0&&c.left<=2),expired:kids.some(c=>c.left<=0)}
  if(!JSON.stringify(b).toLowerCase().includes(q)||status&&!(match[status]??(status===b.state)))return ''
- return '<details><summary>'+e(p.guardian||b.email)+' · '+e(b.state)+' · '+kids.length+' linked</summary><p>'+e([b.email,p.phone,p.relationship,p.language].filter(Boolean).join(' · '))+'</p><small>'+e(time(b.at))+' · Email verified · AI preference '+(p.ai?'yes':'no')+' · Private photography '+(b.receipt&&p.photo?'yes':'no')+'</small>'+(p.children||[]).map(c=>'<article>'+e([c.name,c.english,c.school,c.grade,c.level,c.existing?'Existing':'New',c.goals].filter(Boolean).join(' · '))+'</article>').join('')+kids.map(c=>'<p>'+e(c.name+' · '+c.left+' left · NT$ '+c.due+' due · '+(c.active?'Active':'Limited'))+'</p>').join('')+proof(b.receipt,p)+(state.receipts?.[id]||[]).map(v=>proof(v)).join('')+(b.state==='approved'?tick('Allow paid chess AI if the family and Studio also allow it','aiPermit'+id,b.aiPermit??!b.receipt)+btn('Save AI access','aiPermit:'+id):'')+area12('Private staff note','note'+id,state.notes?.[id],1000,false)+btn('Save private note','note:'+id)+'<div class="row">'+btn('Link or create student','link:'+id)+btn('Free trial','trial:'+id)+btn('Temporary access','grant:'+id)+link('Payments','/coach.html#7')+btn('Send reset email','reset:'+id)+'</div><label>Message visible to applicant<textarea id="reply'+id+'" maxlength=300>'+e(b.note)+'</textarea></label><div class="row">'+[['approved','Approve account'],['active','Approve active membership'],['more','Request information'],['rejected','Reject'],['suspended','Suspend'],['archived','Archive']].filter(([k])=>!b.legacy||!['more','rejected'].includes(k)).map(([k,n])=>btn(n,'decide:'+id+':'+k,k==='approved'?'gold':'')).join('')+'</div></details>'
+ return '<details><summary>'+e(p.guardian||b.email)+' · '+e(b.state)+' · '+kids.length+' linked</summary><p>'+e([b.email,p.phone,p.relationship,p.language].filter(Boolean).join(' · '))+'</p><small>'+e(time(b.at))+' · Email verified · AI preference '+(p.ai?'yes':'no')+' · Private photography '+(b.receipt&&p.photo?'yes':'no')+'</small>'+(p.children||[]).map(c=>'<article>'+e([c.name,c.english,c.school,c.grade,c.level,c.existing?'Existing':'New',c.goals].filter(Boolean).join(' · '))+'</article>').join('')+kids.map(c=>'<p>'+e(c.name+' · '+c.left+' left · NT$ '+c.due+' due · '+(c.active?'Active':'Limited'))+'</p>').join('')+proof(b.receipt,p)+(state.receipts?.[id]||[]).map(v=>proof(v)).join('')+(b.state==='approved'?tick('Allow paid chess AI if the family and Studio also allow it','aiPermit'+id,b.aiPermit??!b.receipt)+btn('Save AI access','aiPermit:'+id):'')+area12('Private staff note','note'+id,state.notes?.[id],1000,false)+btn('Save private note','note:'+id)+'<div class="row">'+btn('Link or create student','link:'+id)+btn('Free trial','trial:'+id)+btn('Temporary access','grant:'+id)+link('Payments','/coach.html#7')+btn('Send reset email','reset:'+id)+btn('End Academy sessions','revoke13:'+id)+'</div><label>Message visible to applicant<textarea id="reply'+id+'" maxlength=300>'+e(b.note)+'</textarea></label><div class="row">'+[['approved','Approve account'],['active','Approve active membership'],['more','Request information'],['rejected','Reject'],['suspended','Suspend'],['archived','Archive']].filter(([k])=>!b.legacy||!['more','rejected'].includes(k)).map(([k,n])=>btn(n,'decide:'+id+':'+k,k==='approved'?'gold':'')).join('')+'</div></details>'
  }).join('')||($('waiting').innerHTML?'':'<section>No applications match this view.</section>')
 }
 function composer(){
@@ -165,7 +171,21 @@ document.addEventListener('click',ev=>{
  if(k==='remove'){if($('kids').childElementCount>1)$('kids').lastElementChild.remove();return}
  if(k==='consent'){await api('consent',{revision:state.app.revision,ai:on('ai'),notices:on('notices')});return load(t('Saved','已儲存'))}
  if(!state.admin)return
+ if(k==='filter13'){$('status').value=id;$('filter').value='';return rows()}
+ if(k==='verify13'){
+ const u=state.waiting[id]
+ if(prompt('Verify control of this mailbox independently. Type the exact address to confirm '+u.email)!==u.email)return note('Cancelled')
+ const reason=prompt('Record the verification method and reason (8–140 characters). Do not include codes.')
+ if(!reason||!confirm('Confirm email ownership for '+u.email+'? Admission still needs review.'))return
+ await api('verify13',{id:u.id,email:u.email,rev:state.rev,reason,confirm:true})
+ return load('Email confirmed. Review registration separately.')
+ }
  if(k==='tab'){tab=id;return load()}
+ if(k==='revoke13'){
+ if(!confirm('End Academy access on all current devices for '+state.apps[id].email+'?'))return
+ await api('revoke13',{id,rev:state.rev})
+ return load('Existing Academy sessions revoked.')
+ }
  if(k==='aiPermit'){await api('aiPermit',{id,revision:state.apps[id].revision,allow:on('aiPermit'+id)});return load('AI access preference saved')}
  if(k==='note'){await api('note',{id,rev:state.rev,text:val('note'+id)});return load('Staff note saved')}
  if(['link','trial','grant'].includes(k)){sessionStorage.setItem('connectMode',k);sessionStorage.setItem('connect12',id);return location.assign('/coach.html#connect12')}

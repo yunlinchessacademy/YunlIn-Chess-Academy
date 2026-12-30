@@ -180,6 +180,19 @@ function application6(selected='Trial',detail=''){
  modal(t('提出申請','Request desk'),'<label>'+t('類別','Category')+'<select name=category>'+opts.map((x,i)=>'<option value="'+x+'" '+(selected===x?'selected':'')+'>'+t(['體驗課','報名','訂購','活動','聯絡','修改資料','關閉帳號'][i],x)+'</option>').join('')+'</select></label><label>'+t('請填寫需求，勿提供信用卡或敏感資料。','Describe your request. Leave out payment details and sensitive information.')+'<textarea required minlength=2 maxlength=800 name=description>'+e(detail)+'</textarea></label>',t('提交','Submit request'),async f=>{await rpc('apply6',f);modal(t('已送出','Request received'),'<p>'+t('請等候確認。尚未收費。','Wait for confirmation. No payment was taken.')+'</p>')})
 }
 function order6(i){let b=liveDoc.pages.find(p=>p.slug===current())?.blocks[i];if(b&&b.kind==='product')application6('Order',b[lang].title+' · NT$'+b.price+' × 1')}
+function details13(kind){
+ const mail=kind==='email'
+ const label=mail?t('變更電子郵件','Change email'):t('變更密碼','Change password')
+ modal(label,mail?'<p>'+t('請先聯絡教練。變更信箱後須重新驗證並由教練重新連結學生。','Contact the coach first. You will need to verify the new address and have your coach review and relink your students.')+'</p><input type=email required name=value autocomplete=email>':'<input required type=password name=value minlength=12 autocomplete=new-password>',label,async f=>{
+ try{
+ const key=await access()
+ if(!key)throw Error('Sign in again')
+ await auth('user',{[kind]:f.value},key,'PUT')
+ dlg.close()
+ alert(mail?t('請查收確認郵件，並在完成驗證後重新登入。','Check both inboxes for verification, then sign in again.'):t('密碼已變更。','Password updated.'))
+ }catch(err){feedback(err.message)}
+ })
+}
 async function security6(enroll=false){
 try{
  let token=await access(),u=await auth('user',null,token,'GET')
@@ -206,7 +219,7 @@ async function loginRecord121(){
 function account(mode='login'){
 if(getSession()){
 if(role==='guest'){location.assign('/desk.html');return}
-modal(t('我的帳戶','My account'),'<p>'+e(getSession().email)+'</p><nav style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0"><a class="btn" href="/desk.html">'+t('會員中心','My dashboard')+'</a><a class="btn" href="/family.html">'+t('續課與學習報告','Renewals & reports')+'</a><a class="btn" href="/chess.html">'+t('下棋','Play chess')+'</a><a class="btn" href="/classroom.html#lessons">'+t('我的課程','My lessons')+'</a><a class="btn" href="/chess.html#live">'+t('會員對戰與比賽','Member games & cups')+'</a></nav><div class=actions>'+button(t('家庭專區','My family'),'myFamily()','')+button(t('收件匣','Inbox'),'inbox()','')+(role==='member'?button(t('報名與申請','Request desk'),'application6()'):'')+((staff()||role==='verify')?button('Authenticator','security6()'):'')+(role==='admin'?button('Send message','sendMail()')+'<a href="coach.html">Manage academy</a>':'')+(staff()?button('Admin panel','dlg.close();editor()'):'')+button(t('登出','Sign out'),'signout()','dark')+'</div>');return}
+modal(t('我的帳戶','My account'),'<p>'+e(getSession().email)+'</p><nav style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0"><a class="btn" href="/desk.html">'+t('會員中心','My dashboard')+'</a><a class="btn" href="/family.html">'+t('續課與學習報告','Renewals & reports')+'</a><a class="btn" href="/chess.html">'+t('下棋','Play chess')+'</a><a class="btn" href="/classroom.html#lessons">'+t('我的課程','My lessons')+'</a><a class="btn" href="/chess.html#live">'+t('會員對戰與比賽','Member games & cups')+'</a></nav><div class=actions>'+button(t('家庭專區','My family'),'myFamily()','')+button(t('收件匣','Inbox'),'inbox()','')+(role==='member'?button(t('報名與申請','Request desk'),'application6()'):'')+((staff()||role==='verify')?button('Authenticator','security6()'):'')+(role==='admin'?button('Send message','sendMail()')+'<a href="coach.html">Manage academy</a>':'')+(staff()?button('Admin panel','dlg.close();editor()'):'')+button(t('變更密碼','Change password'),"details13('password')")+(role==='member'?button(t('變更電子郵件','Change email'),"details13('email')"):'')+button(t('登出','Sign out'),'signout()','dark')+'</div>');return}
 if(mode==='signup')return location.assign('/desk.html#register')
 if(mode==='resend')return modal(t('重寄驗證信','Resend verification'),'<label>Email<input type=email name=email required></label>',t('寄出','Send'),async f=>{await auth('resend',{type:'signup',email:f.email});feedback(t('請查看信箱','Check your inbox if verification is pending.'))})
 let forgot=mode==='forgot',signup=mode==='signup',title=forgot?t('忘記密碼','Forgot password'):signup?t('建立帳戶','Create account'):t('會員登入','Sign in')

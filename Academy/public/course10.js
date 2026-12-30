@@ -18,7 +18,8 @@ function course10(env,q){
  }
  const policy=box.policy||{},groups=box.groups||{},exceptions=box.unlocks||{}
  const members=()=>Object.entries(people||{}).flatMap(([u,p])=>Object.keys(p).map(k=>u+'/'+k))
- const access=policy[owner]||{}
+ const access={...policy[owner]}
+ for(const k of ['Lesson','Exercise','Homework'])if(env.policy13?.[k]==='Block')access[k]=false
  const audience=l=>!l.target||(l.target.startsWith('@')?groups[l.target.slice(1)]?.users.includes(owner):l.target===owner)
  const available=l=>l.published&&access[l.category]!==false&&audience(l)&&(!l.from||l.from<=now)
  const unlocked=l=>!l.requires||!!scores(box.lessons.find(a=>a.id===l.requires)||{} )[owner]?.finished||exceptions[l.id]?.includes(owner)

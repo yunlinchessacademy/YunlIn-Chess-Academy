@@ -12,7 +12,8 @@ const limits=(cfg,doc)=>caps({...defaults,...cfg,...doc.limits})
 const date=t=>Math.floor((Date.parse(t)+28800000)/86400000)
 function due(c,d,settings,now){
  let a=c.summary||{},delta=date(now)-date(c.since)
- if(!c.since||d.optin&&Date.parse(c.since)<Date.parse(d.optin)||!c.uid||c.mode==='Suspended'||d.hold||d.guardian!==c.uid||a.due!==0||a.used<1||d.replyCycle===c.cycle&&['Pause','Stop','Contact','Renew','Reported'].includes(d.reply))return null
+ if(['Lifetime','Complimentary','Paused','Calendar','Limited','Grant'].includes(c.mode)||!c.since||d.optin&&Date.parse(c.since)<Date.parse(d.optin)||!c.uid||c.mode==='Suspended'||d.hold||d.guardian!==c.uid||a.due!==0||a.used<1||d.replyCycle===c.cycle&&['Pause','Stop','Contact','Renew','Reported'].includes(d.reply))return null
+ if(a.left===2&&delta<=1&&settings.steps.includes(-2))return -2
  if(a.left===1&&delta<=1&&settings.steps.includes(-1))return -1
  if(a.left!==0||delta>8)return null
  return [7,3,0].find(x=>settings.steps.includes(x)&&x<=delta)??null
@@ -21,14 +22,19 @@ function jobs(c,d,g,now){
  if(!g.enabled||g.enabledAt&&Date.parse(now)<Date.parse(g.enabledAt)||!c.uid||d.guardian!==c.uid||!c.email||d.hold||c.mode==='Suspended')return []
  let channels=['email','line'].filter(k=>g[k]&&(d.channel===k||d.channel==='both')&&(k!=='line'||d.lineId))
  let n=g.enabledAt&&Date.parse(c.since)<Date.parse(g.enabledAt)?null:due(c,d,g,now),items=[]
+ const end=c.until13&&Date.parse(c.until13+'T16:00:00Z')
+ if(end&&Date.parse(now)>=end&&['Automatic','Calendar'].includes(c.mode||'Automatic')&&c.summary.left>0){
+  n=null
+  if(g.steps.includes(-3)&&date(now)-date(new Date(end).toISOString())===0&&end>=Math.max(Date.parse(d.optin)||0,Date.parse(g.enabledAt)||0,Date.parse(g.dateOn13)||0)&&!(d.replyCycle===c.cycle&&['Stop','Pause','Contact','Renew','Reported'].includes(d.reply)))items.push({id:'expiry/'+c.until13,i:8})
+ }
  if(g.receipts&&c.paidAt&&date(now)-date(c.paidAt)<=1&&Date.parse(c.paidAt)>=Math.max(Date.parse(d.optin)||0,Date.parse(g.enabledAt)||0))items.push({id:c.paidAt,i:6})
- if(n!==null)items.push({id:c.cycle+'/'+n,i:[-1,0,3,7].indexOf(n)})
+ if(n!==null)items.push({id:c.cycle+'/'+n,i:n===-2?7:[-1,0,3,7].indexOf(n)})
  for(let r of d.reports||[])if(r.notify&&(!g.enabledAt||Date.parse(r.at)>=Date.parse(g.enabledAt))&&r.guardian===c.uid&&r.end<=c.summary.used&&date(now)-date(r.at)<8)items.push({id:r.id,i:5})
  return items.flatMap(t=>channels.map(channel=>({...t,channel,key:t.id+'/'+channel}))).filter(j=>!d.sent?.some(s=>s.key===j.key))
 }
 function message(g,d,i){
  return (d.lang==='both'?['zh','en']:[d.lang||'zh']).map(lang=>{
- let a=g.templates[lang];return (a[i]+(i>=5?'':' '+a[4])).replaceAll('{price}',String(d.price??g.price))
+ let a=g.templates[lang];return ((a[i]||(i===7?(lang==='zh'?'課程還剩兩堂。':'Two classes remain.') :i===8?(lang==='zh'?'會籍已到期。請聯絡教練續課。':'Membership expired. Contact your coach to renew.') :''))+(i===5||i===6||i===8?'':' '+a[4])).replaceAll('{price}',String(d.price??g.price))
  }).join('\n')
 }
 function draft(records,end){
@@ -65,7 +71,7 @@ function state(s,c,d){
  if(!c)return {admin:s.admin,children:s.children.map(a=>({id:a.id,name:a.name,left:a.summary?.left,group:a.group,...(s.admin?{uid:a.uid,pending:Math.max(0,Math.floor(a.summary?.used/8)-(a.reportsDone||0)),size:a.size,used:a.summary?.used,reply:a.meta.guardian===a.uid&&a.meta.replyCycle===a.cycle?a.meta.reply:'',hold:a.meta.hold,linked:!!a.uid}: {})})),...(s.admin?{config:s.config,settings:g,events:s.events||[],locked:s.locked}: {})}
  const completed=Math.floor(c.summary.used/8)*8,end=Math.min(completed,120*8)
  const periods=s.admin?Array.from({length:Math.floor(end/8)},(_,i)=>end-8*i).map(n=>({end:n,text:draft(s.records,n),done:d.reports?.some(r=>r.end===n&&r.guardian===c.uid)||false})):[]
- return {admin:s.admin,name:c.name,id:c.id,rev:c.rev,register:s.register,active:c.active,summary:c.summary,channel:d.channel||'off',lang:d.lang||'zh',linked:!!d.lineId,reply:d.replyCycle===c.cycle?d.reply||'':'',price:d.price??g.price,limits:limits(g,d),files:(d.files||[]).filter(x=>s.admin||x.guardian===c.uid),reports:(d.reports||[]).filter(x=>s.admin||x.guardian===c.uid&&x.end<=c.summary.used),
+ return {admin:s.admin,name:c.name,id:c.id,rev:c.rev,register:s.register,active:c.active,summary:c.summary,channel:d.channel||'off',lang:d.lang||'zh',linked:!!d.lineId,reply:d.replyCycle===c.cycle?d.reply||'':'',price:d.price??g.price,limits:limits(g,d),files:(d.files||[]).filter(x=>s.admin||c.active&&c.rules13?.studio!=='Block'&&c.rules13?.[x.kind==='studies'?'studies':'games']!=='Block'&&x.guardian===c.uid),reports:(d.reports||[]).filter(x=>s.admin||x.guardian===c.uid&&x.end<=c.summary.used),
  ...(s.admin?{uid:c.uid,size:c.size,custom:!!d.limits,hold:!!d.hold,end,periods,ack:d.ack,proof:d.proof,step:due(c,d,g,s.now),queued:jobs(c,d,g,s.now),sent:d.sent||[],sessions:g.sessions?.[c.uid]||1,preview:g.templates.en.map((_,i)=>message(g,d,i))}: {})}
 }
 async function operate(token,q){
@@ -79,9 +85,10 @@ async function operate(token,q){
  if(!c){
  need(s.admin&&s.config===q.rev,'Reload the settings')
  if(a==='settings'){
- need(Array.isArray(q.steps)&&q.steps.every(n=>[-1,0,3,7].includes(n)))
+ need(Array.isArray(q.steps)&&q.steps.every(n=>[-3,-2,-1,0,3,7].includes(n)))
  let templates={}
- for(let l of ['en','zh']){need(q.templates[l].length===7);templates[l]=q.templates[l].map(t=>str(t,260))}
+ for(let l of ['en','zh']){need([7,8,9].includes(q.templates[l].length));templates[l]=q.templates[l].map(t=>str(t,260))}
+ if(q.steps.includes(-3)&&!g.steps.includes(-3))d.dateOn13=s.now
  if(q.enabled&&!g.enabled)d.enabledAt=s.now;Object.assign(d,caps(q),{receipts:q.receipts===true,enabled:q.enabled===true,email:q.email===true,line:q.line===true,single:q.single===true,price:num(q.price,100000),steps:q.steps,templates})
  }else{
  need(s.children.some(x=>x.uid&&x.uid===q.uid)&&q.uid!==s.who)
@@ -104,6 +111,7 @@ async function operate(token,q){
  need(c.active||s.admin,'Active membership required')
  let v=limits(g,d),kind=a==='autosave'?'resume':q.kind
  need(['resume','games','studies'].includes(kind))
+ need(s.admin||c.rules13?.studio!=='Block'&&c.rules13?.[kind==='studies'?'studies':'games']!=='Block','Storage permission off')
  d.files??=[]
  const item={...board(q.file),kind,id:randomUUID(),at:s.now,guardian:c.uid}
  if(kind==='resume'){need(v.games>0);d.files=d.files.filter(x=>x.kind!=='resume'||x.protected)}

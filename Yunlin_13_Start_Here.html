@@ -1,0 +1,428 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Yunlin Chess Academy · 13</title><style>
+body{background:#f6f5ee;color:#15362c;font:17px/1.6 system-ui;margin:0}main{max-width:850px;margin:auto;padding:20px}header,section,details{padding:20px;margin:14px 0;border:1px solid #d6e0d8;background:white;border-radius:16px}header{background:#103b30;color:white;border-top:6px solid #f8c733}small{font-weight:bold;color:#ffda66}h1,h2,h3,p{margin:6px 0 12px}button{font:inherit;font-weight:bold;border:none;padding:10px 16px;border-radius:10px;background:#f8cb45;color:#183229;cursor:pointer}textarea{width:100%;height:180px;background:#f1f6f2;display:block;margin:12px 0;box-sizing:border-box}summary{cursor:pointer;font-weight:bold}code{overflow-wrap:anywhere;background:#eef2ed}li{margin:10px 0}a{color:teal}aside{padding:15px;border-left:5px solid #efb526;background:#fff6d3}</style><main><header><small>YUNLIN CHESS ACADEMY　 /　 雲林西洋棋學院　 •　 VERSION 13</small><h1>Install the membership update</h1>Start with a test copy. Leave your live site running while you check the new version.</header>
+<section><h2>1　Prepare a safe test</h2><ol><li>Unzip Yunlin_13_Upload.zip. Save a copy of your current GitHub main branch, current deployment, email templates and a restorable database backup including the private yca schema and Auth links.</li><li>Use a separate test Supabase project with a copy of the existing Academy schema and fictional accounts. Check the project name before each query. Keep outgoing messages disabled. Use separate test keys and a test Vercel project.</li><li>This update targets standard V11 family + Studio, original V12 and V12.1 databases. It detects existing registration tables. Skip the old A, B and D boxes. A database with custom functions needs review before use.</li></ol>
+<aside>If a query fails, stop. Save the error text. Never delete desk12, forms121 or account records to make a query pass.</aside></section>
+<section><h2>2　Supabase database</h2><p>Open SQL Editor → + New query. Copy one box at a time. Paste into an empty tab and run the whole query. Compare student and family link counts with your backup.</p>
+<details><summary>1 · Test copy only — rehearsal, ends in ROLLBACK</summary><textarea readonly spellcheck=false>begin;
+set local lock_timeout=&#x27;4s&#x27;;
+select pg_advisory_xact_lock(1300121);
+do $up$ begin
+if to_regprocedure(&#x27;public.yca_nine(text,text,jsonb)&#x27;) is null or to_regprocedure(&#x27;public.yca_studio_bridge(text,bigint,jsonb)&#x27;) is null then raise exception &#x27;Requires Academy V11 with family and Studio&#x27;; end if;
+if to_regclass(&#x27;yca.desk12&#x27;) is null then
+ if to_regprocedure(&#x27;yca.pre12()&#x27;) is not null or to_regclass(&#x27;yca.forms121&#x27;) is not null then raise exception &#x27;Incomplete V12. Stop&#x27;;end if;
+execute $ddl$create table yca.desk12(
+ id boolean primary key default true check(id),
+ rev bigint not null default 0,
+ body jsonb not null default &#x27;{&quot;apps&quot;:{},&quot;log&quot;:[],&quot;queue&quot;:[],&quot;templates&quot;:{}}&#x27;
+);
+alter table yca.desk12 enable row level security;
+revoke all on yca.desk12 from public,anon,authenticated;
+insert into yca.desk12(body)
+select jsonb_build_object(&#x27;apps&#x27;,coalesce(jsonb_object_agg(u.id::text,jsonb_build_object(
+ &#x27;state&#x27;,&#x27;approved&#x27;,&#x27;legacy&#x27;,true,&#x27;email&#x27;,lower(u.email),&#x27;at&#x27;,now(),&#x27;revision&#x27;,1)),&#x27;{}&#x27;::jsonb),
+ &#x27;log&#x27;,&#x27;[]&#x27;::jsonb,&#x27;queue&#x27;,&#x27;[]&#x27;::jsonb,&#x27;templates&#x27;,&#x27;{}&#x27;::jsonb)
+from auth.users u where u.email_confirmed_at is not null and u.deleted_at is null
+and exists(select from yca.v5_links l where l.guardian=u.id and l.address=lower(u.email))
+and not exists(select from yca.staff f where f.uid=u.id);
+do $$ begin
+if (select prolang from pg_proc where oid=&#x27;public.yca_role()&#x27;::regprocedure)&lt;&gt;(select oid from pg_language where lanname=&#x27;plpgsql&#x27;)
+or position(&#x27;role_before9&#x27; in (select prosrc from pg_proc where oid=&#x27;public.yca_role()&#x27;::regprocedure))=0 then raise exception &#x27;Unexpected role function. Stop and review&#x27;;end if;
+execute format(&#x27;create function yca.pre12() returns text language plpgsql stable security definer set search_path=%L as %L&#x27;,&#x27;&#x27;,(select prosrc from pg_proc where oid=&#x27;public.yca_role()&#x27;::regprocedure));
+end $$;
+revoke all on function yca.pre12() from public,anon,authenticated;
+create or replace function public.yca_role() returns text language plpgsql stable security definer set search_path=&#x27;&#x27; as $$
+declare r text:=yca.pre12(); who uuid:=auth.uid();
+begin
+ if r=&#x27;member&#x27; and not exists(select from auth.sessions where user_id=who and id::text=auth.jwt()-&gt;&gt;&#x27;session_id&#x27;) then return &#x27;blocked&#x27;;end if;
+ if r=&#x27;member&#x27; and not exists(select 1 from yca.desk12 t join auth.users u on u.id=who
+ where t.id and u.email_confirmed_at is not null and u.deleted_at is null
+ and t.body-&gt;&#x27;apps&#x27;-&gt;(who::text)-&gt;&gt;&#x27;state&#x27;=&#x27;approved&#x27;
+ and t.body-&gt;&#x27;apps&#x27;-&gt;(who::text)-&gt;&gt;&#x27;email&#x27;=lower(u.email)) then return &#x27;guest&#x27;;end if;
+ return r;
+end $$;$ddl$;
+end if;
+if to_regprocedure(&#x27;yca.pre12()&#x27;) is null or position(&#x27;yca.pre12&#x27; in pg_get_functiondef(&#x27;public.yca_role()&#x27;::regprocedure))=0 or (select count(*) from yca.desk12)&lt;&gt;1 then raise exception &#x27;Unexpected registration schema&#x27;;end if;
+if to_regclass(&#x27;yca.forms121&#x27;) is null then
+execute $ddl$create table yca.forms121(
+ ticket uuid primary key default gen_random_uuid(), address text not null, ip_tag text not null,
+ submitted timestamptz not null default now(), application jsonb not null
+);
+alter table yca.forms121 enable row level security;
+revoke all on yca.forms121 from public,anon,authenticated;
+create function public.yca_stage121(secret_key text,addr text,bucket text,payload jsonb)
+returns uuid language plpgsql security definer set search_path=&#x27;&#x27; as $$
+declare ticket_id uuid; cfg jsonb;
+begin
+ if not exists(select from yca.studio_store where id and bridge=secret_key and length(bridge)=64)
+ or exists(select from yca.v6_policy where locked) then raise exception &#x27;Unavailable&#x27;; end if;
+ select body-&gt;&#x27;form&#x27; into cfg from yca.desk12 where id for share;
+ if coalesce(cfg-&gt;&gt;&#x27;open&#x27;,&#x27;true&#x27;)&lt;&gt;&#x27;true&#x27; or coalesce(cfg-&gt;&gt;&#x27;version&#x27;,&#x27;1&#x27;) is distinct from payload#&gt;&gt;&#x27;{receipt,version}&#x27;
+ or octet_length(payload::text)&gt;32000 or length(addr)&gt;254 or length(bucket)&lt;&gt;64 then raise exception &#x27;Check form&#x27;;end if;
+ perform pg_advisory_xact_lock(1210001);
+ delete from yca.forms121 where submitted&lt;now()-interval &#x27;7 days&#x27;;
+ if (select count(*) from yca.forms121 where submitted&gt;now()-interval &#x27;1 hour&#x27; and ip_tag=bucket)&gt;=25
+ or (select count(*) from yca.forms121 where submitted&gt;now()-interval &#x27;1 hour&#x27; and address=addr)&gt;=5
+ or (select count(*) from yca.forms121)&gt;2500 then raise exception &#x27;Try later&#x27;;end if;
+ insert into yca.forms121(address,ip_tag,application) values(addr,bucket,payload) returning ticket into ticket_id;
+ return ticket_id;
+end $$;
+revoke all on function public.yca_stage121(text,text,text,jsonb) from public,authenticated;
+grant execute on function public.yca_stage121(text,text,text,jsonb) to anon;
+-- Only the Vercel backend knows this bridge key. Never expose it to client JS.
+create or replace function public.yca_desk12(secret_key text, expected bigint default null, replacement jsonb default null)
+returns jsonb language plpgsql security definer set search_path=&#x27;&#x27; as $$
+declare who uuid:=auth.uid(); r text:=yca.pre12(); addr text; rec yca.desk12%rowtype;
+begin
+ if not exists(select from yca.studio_store where id and bridge=secret_key and length(bridge)=64) then raise exception &#x27;Unavailable&#x27;;end if;
+ if who is null then
+  if auth.role() is distinct from &#x27;anon&#x27; then raise exception &#x27;Unavailable&#x27;;end if;
+ else
+  select lower(email) into addr from auth.users where id=who and deleted_at is null and email_confirmed_at is not null;
+  if addr is null or r is null or r not in (&#x27;admin&#x27;,&#x27;member&#x27;) or not exists(select from auth.sessions where user_id=who and id::text=auth.jwt()-&gt;&gt;&#x27;session_id&#x27;) then raise exception &#x27;Verify sign-in&#x27;;end if;
+ end if;
+ if replacement is not null then
+  if jsonb_typeof(replacement-&gt;&#x27;apps&#x27;) is distinct from &#x27;object&#x27; or octet_length(replacement::text)&gt;3500000 then raise exception &#x27;Review storage&#x27;;end if;
+  update yca.desk12 set body=replacement,rev=rev+1 where id and rev=expected;
+  return jsonb_build_object(&#x27;saved&#x27;,found);
+ end if;
+ select * into strict rec from yca.desk12 where id;
+ return jsonb_build_object(&#x27;who&#x27;,who,&#x27;email&#x27;,addr,&#x27;admin&#x27;,r=&#x27;admin&#x27;,&#x27;rev&#x27;,rec.rev,&#x27;data&#x27;,rec.body,&#x27;session&#x27;,auth.jwt()-&gt;&gt;&#x27;session_id&#x27;,
+ &#x27;intake&#x27;,121,
+ &#x27;accounts&#x27;,coalesce((select jsonb_agg(jsonb_build_object(&#x27;id&#x27;,u.id,&#x27;email&#x27;,lower(u.email))) from auth.users u where u.deleted_at is null and u.email_confirmed_at is not null and coalesce(u.banned_until,&#x27;-infinity&#x27;::timestamptz)&lt;=now()),&#x27;[]&#x27;::jsonb),
+ &#x27;staff&#x27;,coalesce((select jsonb_agg(jsonb_build_object(&#x27;uid&#x27;,f.uid,&#x27;email&#x27;,lower(u.email),&#x27;kind&#x27;,f.kind,&#x27;active&#x27;,u.deleted_at is null and u.email_confirmed_at is not null and coalesce(u.banned_until,&#x27;-infinity&#x27;::timestamptz)&lt;=now())) from yca.staff f join auth.users u on u.id=f.uid),&#x27;[]&#x27;::jsonb),
+ &#x27;intakeRows&#x27;,coalesce((select jsonb_agg(jsonb_build_object(&#x27;id&#x27;,u.id,&#x27;email&#x27;,lower(u.email),&#x27;form&#x27;,t.application,&#x27;verified&#x27;,u.email_confirmed_at))
+ from yca.forms121 t join auth.users u on u.raw_user_meta_data-&gt;&gt;&#x27;academy_ticket&#x27;=t.ticket::text and lower(u.email)=t.address
+ where u.deleted_at is null and u.created_at between t.submitted and t.submitted+interval &#x27;20 minutes&#x27;
+ and t.submitted&gt;now()-interval &#x27;7 days&#x27; and not (rec.body-&gt;&#x27;apps&#x27; ? u.id::text)
+ and not exists(select from yca.staff f where f.uid=u.id)),&#x27;[]&#x27;::jsonb),
+ &#x27;locked&#x27;,exists(select from yca.v6_policy where locked),
+ &#x27;verified&#x27;,case when r=&#x27;admin&#x27; then (select coalesce(jsonb_agg(jsonb_build_object(&#x27;id&#x27;,u.id,&#x27;email&#x27;,u.email,&#x27;confirmed&#x27;,u.email_confirmed_at is not null,&#x27;created&#x27;,u.created_at)),&#x27;[]&#x27;) from auth.users u where u.deleted_at is null and not exists(select from yca.staff f where f.uid=u.id) and (rec.body-&gt;&#x27;apps&#x27;-&gt;(u.id::text)-&gt;&gt;&#x27;email&#x27;) is distinct from lower(u.email)) end);
+end $$;
+revoke all on function public.yca_desk12(text,bigint,jsonb) from public;
+grant execute on function public.yca_desk12(text,bigint,jsonb) to anon,authenticated;$ddl$;
+end if;
+if to_regprocedure(&#x27;public.yca_stage121(text,text,text,jsonb)&#x27;) is null or position(&#x27;intakeRows&#x27; in pg_get_functiondef(&#x27;public.yca_desk12(text,bigint,jsonb)&#x27;::regprocedure))=0 then raise exception &#x27;Incomplete V12.1&#x27;; end if;
+end $up$;
+create or replace function yca.v5_active(k jsonb) returns boolean language sql stable set search_path=&#x27;&#x27; as $$
+ with d as (select (now() at time zone &#x27;Asia/Taipei&#x27;)::date today)
+ select coalesce(coalesce(nullif(k-&gt;&gt;&#x27;start13&#x27;,&#x27;&#x27;)::date,&#x27;-infinity&#x27;::date)&lt;=today and
+ case coalesce(k-&gt;&gt;&#x27;mode&#x27;,&#x27;Automatic&#x27;)
+ when &#x27;Grant&#x27; then nullif(k-&gt;&gt;&#x27;grant&#x27;,&#x27;&#x27;)::date&gt;=today
+ when &#x27;Lifetime&#x27; then true
+ when &#x27;Complimentary&#x27; then coalesce(nullif(k-&gt;&gt;&#x27;until&#x27;,&#x27;&#x27;)::date,&#x27;infinity&#x27;::date)&gt;=today
+ when &#x27;Calendar&#x27; then nullif(k-&gt;&gt;&#x27;until&#x27;,&#x27;&#x27;)::date&gt;=today and (k#&gt;&gt;&#x27;{summary,due}&#x27;)::numeric&lt;=0 and (k#&gt;&gt;&#x27;{summary,left}&#x27;)::int+(k#&gt;&gt;&#x27;{summary,used}&#x27;)::int&gt;0
+ when &#x27;Automatic&#x27; then (k#&gt;&gt;&#x27;{summary,left}&#x27;)::int&gt;0 and (k#&gt;&gt;&#x27;{summary,due}&#x27;)::numeric&lt;=0 and coalesce(nullif(k-&gt;&gt;&#x27;until&#x27;,&#x27;&#x27;)::date,&#x27;infinity&#x27;::date)&gt;=today
+ else false end,false) from d
+$$;
+create or replace function yca.visible(item jsonb) returns boolean language sql stable set search_path=&#x27;&#x27; as $$
+ select coalesce((item-&gt;&gt;&#x27;audience&#x27;=&#x27;public&#x27; or
+ (item-&gt;&gt;&#x27;audience&#x27;=&#x27;members&#x27; and public.yca_role() in (&#x27;admin&#x27;,&#x27;designer&#x27;)) or
+ (item-&gt;&gt;&#x27;audience&#x27;=&#x27;active&#x27; and public.yca_role()=&#x27;admin&#x27;) or
+ (item-&gt;&gt;&#x27;audience&#x27; in (&#x27;members&#x27;,&#x27;active&#x27;) and public.yca_role()=&#x27;member&#x27; and exists(select from yca.v5_children() c where yca.v5_active(c) and coalesce(c#&gt;&gt;&#x27;{rules13,downloads}&#x27;,&#x27;Default&#x27;)&lt;&gt;&#x27;Block&#x27;)))
+ and coalesce(nullif(item-&gt;&gt;&#x27;start&#x27;,&#x27;&#x27;)::timestamptz,&#x27;-infinity&#x27;)&lt;=now()
+ and coalesce(nullif(item-&gt;&gt;&#x27;end&#x27;,&#x27;&#x27;)::timestamptz,&#x27;infinity&#x27;)&gt;now(),false)
+$$;
+do $update$ declare src text;begin
+ src:=pg_get_functiondef(&#x27;public.yca_nine(text,text,jsonb)&#x27;::regprocedure);
+ if position(&#x27;rules13&#x27; in src)=0 then
+ src:=replace(src,$a$&#x27;active&#x27;,yca.v5_active(s.body)$a$,$a$&#x27;active&#x27;,yca.v5_active(s.body),&#x27;rules13&#x27;,s.body-&gt;&#x27;rules13&#x27;,&#x27;until13&#x27;,s.body-&gt;&gt;&#x27;until&#x27;,&#x27;start13&#x27;,s.body-&gt;&gt;&#x27;start13&#x27;,&#x27;grant13&#x27;,s.body-&gt;&gt;&#x27;grant&#x27;$a$);
+ if position(&#x27;rules13&#x27; in src)=0 then raise exception &#x27;Unexpected family bridge&#x27;;end if;
+ execute src;
+ end if;
+ src:=pg_get_functiondef(&#x27;public.yca_studio_bridge(text,bigint,jsonb)&#x27;::regprocedure);
+ if position(&#x27;rules13&#x27; in src)=0 then
+ src:=replace(src,$a$&#x27;profiles&#x27;,profiles$a$,$a$&#x27;profiles&#x27;,profiles,&#x27;rules13&#x27;,(select coalesce(jsonb_object_agg(k.id,k.body-&gt;&#x27;rules13&#x27;),&#x27;{}&#x27;::jsonb) from yca.v5_students k where (profiles-&gt;(me::text)) ? k.id)$a$);
+ if position(&#x27;rules13&#x27; in src)=0 then raise exception &#x27;Unexpected Studio bridge&#x27;; end if;
+ execute src;
+ end if;
+ src:=pg_get_functiondef(&#x27;public.yca_desk12(text,bigint,jsonb)&#x27;::regprocedure);
+ if position(&#x27;aal13&#x27; in src)=0 then
+ src:=replace(src,$a$&#x27;intake&#x27;,121$a$,$a$&#x27;intake&#x27;,121,&#x27;aal13&#x27;,auth.jwt()-&gt;&gt;&#x27;aal&#x27;$a$);
+ if position(&#x27;aal13&#x27; in src)=0 then raise exception &#x27;Unexpected registration bridge&#x27;;end if;
+ execute src;
+ end if;
+end $update$;
+create or replace function public.yca_family() returns jsonb language sql stable security definer set search_path=&#x27;&#x27; as $$
+ select coalesce(jsonb_agg(jsonb_build_object(
+ &#x27;name&#x27;,k-&gt;&gt;&#x27;name&#x27;,&#x27;level&#x27;,k-&gt;&gt;&#x27;group&#x27;,&#x27;active&#x27;,yca.v5_active(k),&#x27;until&#x27;,k-&gt;&gt;&#x27;until&#x27;,
+ &#x27;left&#x27;,k#&gt;&#x27;{summary,left}&#x27;,&#x27;due&#x27;,k#&gt;&#x27;{summary,due}&#x27;,
+ &#x27;lessons&#x27;,case when yca.v5_active(k) and coalesce(k#&gt;&gt;&#x27;{rules13,Lesson}&#x27;,&#x27;&#x27;)&lt;&gt;&#x27;Block&#x27; then (select jsonb_agg(jsonb_build_object(&#x27;title&#x27;,l.body-&gt;&gt;&#x27;title&#x27;,&#x27;date&#x27;,l.body-&gt;&gt;&#x27;date&#x27;,&#x27;feedback&#x27;,r.body-&gt;&gt;&#x27;note&#x27;,
+ &#x27;status&#x27;,coalesce(r.body-&gt;&gt;&#x27;status&#x27;,case when r.body is null then null when (r.body-&gt;&gt;&#x27;present&#x27;)::boolean then &#x27;Present&#x27; else &#x27;Absent&#x27; end),
+ &#x27;scores&#x27;,r.body-&gt;&#x27;scores&#x27;,&#x27;skills&#x27;,l.body-&gt;&#x27;skills&#x27;,&#x27;task&#x27;,case when yca.v5_active(k) and coalesce(k#&gt;&gt;&#x27;{rules13,Homework}&#x27;,&#x27;&#x27;)&lt;&gt;&#x27;Block&#x27; then l.body-&gt;&gt;&#x27;task&#x27; end) order by l.body-&gt;&gt;&#x27;date&#x27; desc)
+ from yca.v5_lessons l left join yca.v5_records r on r.id=(k-&gt;&gt;&#x27;id&#x27;)||l.id
+ where l.body-&gt;&gt;&#x27;release&#x27;=&#x27;Shared&#x27; and coalesce(nullif(l.body-&gt;&gt;&#x27;releaseDate&#x27;,&#x27;&#x27;)::date,&#x27;-infinity&#x27;::date)&lt;=(now() at time zone &#x27;Asia/Taipei&#x27;)::date and (r.id is not null or (yca.v5_active(k) and l.body-&gt;&gt;&#x27;group&#x27;=k-&gt;&gt;&#x27;group&#x27;))) else &#x27;[]&#x27;::jsonb end,
+ &#x27;payments&#x27;,(select jsonb_agg(jsonb_build_object(&#x27;date&#x27;,p.body-&gt;&gt;&#x27;date&#x27;,&#x27;amount&#x27;,p.body-&gt;&#x27;fee&#x27;,&#x27;count&#x27;,p.body-&gt;&#x27;count&#x27;,&#x27;id&#x27;,p.id) order by p.pos) from yca.v5_payments p where p.body-&gt;&gt;&#x27;sid&#x27;=k-&gt;&gt;&#x27;id&#x27; and p.body-&gt;&gt;&#x27;voided&#x27; is null),
+ &#x27;awards&#x27;,(select jsonb_agg(jsonb_build_object(&#x27;chapter&#x27;,a.body-&gt;&gt;&#x27;chapter&#x27;,&#x27;date&#x27;,a.body-&gt;&gt;&#x27;date&#x27;,&#x27;coach&#x27;,a.body-&gt;&gt;&#x27;coach&#x27;,&#x27;school&#x27;,a.body-&gt;&gt;&#x27;school&#x27;,&#x27;id&#x27;,a.id)) from yca.v5_awards a where a.body-&gt;&gt;&#x27;sid&#x27;=k-&gt;&gt;&#x27;id&#x27; and yca.v5_active(k) and coalesce(k#&gt;&gt;&#x27;{rules13,awards}&#x27;,&#x27;&#x27;)&lt;&gt;&#x27;Block&#x27; /* awards13 */)
+ )),&#x27;[]&#x27;::jsonb) from yca.v5_children() k where public.yca_role()=&#x27;member&#x27;
+$$;
+create or replace function yca.track9() returns trigger language plpgsql security definer set search_path=&#x27;&#x27; as $$
+declare n int; u int; prevpaid numeric;
+begin
+ if tg_op=&#x27;DELETE&#x27; then delete from yca.nine_cycles where sid=old.id; return old;end if;
+ if tg_op=&#x27;UPDATE&#x27; then prevpaid:=(old.body#&gt;&gt;&#x27;{summary,paid}&#x27;)::numeric;end if;
+ n:=(new.body#&gt;&gt;&#x27;{summary,left}&#x27;)::int;u:=(new.body#&gt;&gt;&#x27;{summary,used}&#x27;)::int;
+ insert into yca.nine_cycles as t(sid,credits,remaining,since) values(new.id,n+u,n,null)
+ on conflict(sid) do update set
+ cycle=case when excluded.credits&gt;t.credits and excluded.remaining&gt;1 then gen_random_uuid() else t.cycle end,
+ since=case when excluded.remaining=t.remaining then t.since when excluded.remaining in (0,1,2) and excluded.remaining&lt;t.remaining and excluded.credits=t.credits then now() else null end,
+ paid_at=case when (new.body#&gt;&gt;&#x27;{summary,paid}&#x27;)::numeric&gt;prevpaid then now() when (new.body#&gt;&gt;&#x27;{summary,paid}&#x27;)::numeric&lt;prevpaid then null else t.paid_at end,
+ credits=excluded.credits,remaining=excluded.remaining;
+ return new;
+end $$;
+-- Prevent accidental removal of the last administrator through a normal row change.
+create or replace function yca.protect_admin13() returns trigger language plpgsql security definer set search_path=&#x27;&#x27; as $$
+begin
+ if old.kind=&#x27;admin&#x27; and (tg_op=&#x27;DELETE&#x27; or new.kind is distinct from &#x27;admin&#x27;) then
+ perform pg_advisory_xact_lock(1300130);
+ if not exists(select 1 from yca.staff f join auth.users u on u.id=f.uid where f.kind=&#x27;admin&#x27; and f.uid&lt;&gt;old.uid and u.email_confirmed_at is not null and u.deleted_at is null and coalesce(u.banned_until,&#x27;-infinity&#x27;::timestamptz)&lt;=now()) then raise exception &#x27;Keep another verified Academy administrator&#x27;;end if;
+ end if;
+ if tg_op=&#x27;DELETE&#x27; then return old;end if;
+ return new;
+end $$;
+revoke all on function yca.protect_admin13() from public,anon,authenticated;
+do $guard$ begin
+ if not exists(select from pg_trigger where tgrelid=&#x27;yca.staff&#x27;::regclass and tgname=&#x27;protect_admin13&#x27;) then
+ create trigger protect_admin13 before delete or update on yca.staff for each row execute function yca.protect_admin13();
+ end if;
+end $guard$;
+select (select count(*) from yca.v5_students) as students,
+(select count(*) from yca.v5_links) as family_links,
+(select count(*) from jsonb_object_keys(body-&gt;&#x27;apps&#x27;)) as applications,
+(select relrowsecurity from pg_class where oid=&#x27;yca.desk12&#x27;::regclass)
+and not has_table_privilege(&#x27;anon&#x27;,&#x27;yca.desk12&#x27;,&#x27;SELECT&#x27;)
+and not has_table_privilege(&#x27;authenticated&#x27;,&#x27;yca.desk12&#x27;,&#x27;UPDATE&#x27;)
+and to_regprocedure(&#x27;public.yca_desk12(text,bigint,jsonb)&#x27;) is not null
+and position(&#x27;yca.pre12&#x27; in pg_get_functiondef(&#x27;public.yca_role()&#x27;::regprocedure))&gt;0 and to_regprocedure(&#x27;public.yca_stage121(text,text,text,jsonb)&#x27;) is not null
+and (select relrowsecurity from pg_class where oid=&#x27;yca.forms121&#x27;::regclass)
+and not has_table_privilege(&#x27;anon&#x27;,&#x27;yca.forms121&#x27;,&#x27;SELECT&#x27;)
+and not has_table_privilege(&#x27;authenticated&#x27;,&#x27;yca.forms121&#x27;,&#x27;INSERT&#x27;) and position(&#x27;start13&#x27; in pg_get_functiondef(&#x27;yca.v5_active(jsonb)&#x27;::regprocedure))&gt;0
+and position(&#x27;rules13&#x27; in pg_get_functiondef(&#x27;public.yca_studio_bridge(text,bigint,jsonb)&#x27;::regprocedure))&gt;0
+and position(&#x27;rules13&#x27; in pg_get_functiondef(&#x27;public.yca_nine(text,text,jsonb)&#x27;::regprocedure))&gt;0
+and position(&#x27;awards13&#x27; in pg_get_functiondef(&#x27;public.yca_family()&#x27;::regprocedure))&gt;0
+and not yca.v5_active(&#x27;{&quot;mode&quot;:&quot;Paused&quot;,&quot;summary&quot;:{&quot;left&quot;:8,&quot;due&quot;:0}}&#x27;)
+and not yca.v5_active(&#x27;{&quot;mode&quot;:&quot;Automatic&quot;,&quot;summary&quot;:{&quot;left&quot;:0,&quot;due&quot;:0}}&#x27;)
+and not yca.v5_active(&#x27;{&quot;mode&quot;:&quot;Automatic&quot;,&quot;until&quot;:&quot;2001-01-01&quot;,&quot;summary&quot;:{&quot;left&quot;:8,&quot;due&quot;:0}}&#x27;)
+and not yca.v5_active(&#x27;{&quot;mode&quot;:&quot;Automatic&quot;,&quot;summary&quot;:{&quot;left&quot;:8,&quot;due&quot;:10}}&#x27;)
+and yca.v5_active(&#x27;{&quot;mode&quot;:&quot;Automatic&quot;,&quot;summary&quot;:{&quot;left&quot;:8,&quot;due&quot;:0}}&#x27;)
+and yca.v5_active(&#x27;{&quot;mode&quot;:&quot;Lifetime&quot;}&#x27;) as structural_checks
+from yca.desk12;
+
+rollback;
+</textarea><button>Copy entire box</button></details><p>Expect no errors. Some editors show only the rollback status. If a result appears, require structural_checks = true. No changes are saved by the rehearsal.</p><details><summary>2 · Install Version 13 — saves changes</summary><textarea readonly spellcheck=false>begin;
+set local lock_timeout=&#x27;4s&#x27;;
+select pg_advisory_xact_lock(1300121);
+do $up$ begin
+if to_regprocedure(&#x27;public.yca_nine(text,text,jsonb)&#x27;) is null or to_regprocedure(&#x27;public.yca_studio_bridge(text,bigint,jsonb)&#x27;) is null then raise exception &#x27;Requires Academy V11 with family and Studio&#x27;; end if;
+if to_regclass(&#x27;yca.desk12&#x27;) is null then
+ if to_regprocedure(&#x27;yca.pre12()&#x27;) is not null or to_regclass(&#x27;yca.forms121&#x27;) is not null then raise exception &#x27;Incomplete V12. Stop&#x27;;end if;
+execute $ddl$create table yca.desk12(
+ id boolean primary key default true check(id),
+ rev bigint not null default 0,
+ body jsonb not null default &#x27;{&quot;apps&quot;:{},&quot;log&quot;:[],&quot;queue&quot;:[],&quot;templates&quot;:{}}&#x27;
+);
+alter table yca.desk12 enable row level security;
+revoke all on yca.desk12 from public,anon,authenticated;
+insert into yca.desk12(body)
+select jsonb_build_object(&#x27;apps&#x27;,coalesce(jsonb_object_agg(u.id::text,jsonb_build_object(
+ &#x27;state&#x27;,&#x27;approved&#x27;,&#x27;legacy&#x27;,true,&#x27;email&#x27;,lower(u.email),&#x27;at&#x27;,now(),&#x27;revision&#x27;,1)),&#x27;{}&#x27;::jsonb),
+ &#x27;log&#x27;,&#x27;[]&#x27;::jsonb,&#x27;queue&#x27;,&#x27;[]&#x27;::jsonb,&#x27;templates&#x27;,&#x27;{}&#x27;::jsonb)
+from auth.users u where u.email_confirmed_at is not null and u.deleted_at is null
+and exists(select from yca.v5_links l where l.guardian=u.id and l.address=lower(u.email))
+and not exists(select from yca.staff f where f.uid=u.id);
+do $$ begin
+if (select prolang from pg_proc where oid=&#x27;public.yca_role()&#x27;::regprocedure)&lt;&gt;(select oid from pg_language where lanname=&#x27;plpgsql&#x27;)
+or position(&#x27;role_before9&#x27; in (select prosrc from pg_proc where oid=&#x27;public.yca_role()&#x27;::regprocedure))=0 then raise exception &#x27;Unexpected role function. Stop and review&#x27;;end if;
+execute format(&#x27;create function yca.pre12() returns text language plpgsql stable security definer set search_path=%L as %L&#x27;,&#x27;&#x27;,(select prosrc from pg_proc where oid=&#x27;public.yca_role()&#x27;::regprocedure));
+end $$;
+revoke all on function yca.pre12() from public,anon,authenticated;
+create or replace function public.yca_role() returns text language plpgsql stable security definer set search_path=&#x27;&#x27; as $$
+declare r text:=yca.pre12(); who uuid:=auth.uid();
+begin
+ if r=&#x27;member&#x27; and not exists(select from auth.sessions where user_id=who and id::text=auth.jwt()-&gt;&gt;&#x27;session_id&#x27;) then return &#x27;blocked&#x27;;end if;
+ if r=&#x27;member&#x27; and not exists(select 1 from yca.desk12 t join auth.users u on u.id=who
+ where t.id and u.email_confirmed_at is not null and u.deleted_at is null
+ and t.body-&gt;&#x27;apps&#x27;-&gt;(who::text)-&gt;&gt;&#x27;state&#x27;=&#x27;approved&#x27;
+ and t.body-&gt;&#x27;apps&#x27;-&gt;(who::text)-&gt;&gt;&#x27;email&#x27;=lower(u.email)) then return &#x27;guest&#x27;;end if;
+ return r;
+end $$;$ddl$;
+end if;
+if to_regprocedure(&#x27;yca.pre12()&#x27;) is null or position(&#x27;yca.pre12&#x27; in pg_get_functiondef(&#x27;public.yca_role()&#x27;::regprocedure))=0 or (select count(*) from yca.desk12)&lt;&gt;1 then raise exception &#x27;Unexpected registration schema&#x27;;end if;
+if to_regclass(&#x27;yca.forms121&#x27;) is null then
+execute $ddl$create table yca.forms121(
+ ticket uuid primary key default gen_random_uuid(), address text not null, ip_tag text not null,
+ submitted timestamptz not null default now(), application jsonb not null
+);
+alter table yca.forms121 enable row level security;
+revoke all on yca.forms121 from public,anon,authenticated;
+create function public.yca_stage121(secret_key text,addr text,bucket text,payload jsonb)
+returns uuid language plpgsql security definer set search_path=&#x27;&#x27; as $$
+declare ticket_id uuid; cfg jsonb;
+begin
+ if not exists(select from yca.studio_store where id and bridge=secret_key and length(bridge)=64)
+ or exists(select from yca.v6_policy where locked) then raise exception &#x27;Unavailable&#x27;; end if;
+ select body-&gt;&#x27;form&#x27; into cfg from yca.desk12 where id for share;
+ if coalesce(cfg-&gt;&gt;&#x27;open&#x27;,&#x27;true&#x27;)&lt;&gt;&#x27;true&#x27; or coalesce(cfg-&gt;&gt;&#x27;version&#x27;,&#x27;1&#x27;) is distinct from payload#&gt;&gt;&#x27;{receipt,version}&#x27;
+ or octet_length(payload::text)&gt;32000 or length(addr)&gt;254 or length(bucket)&lt;&gt;64 then raise exception &#x27;Check form&#x27;;end if;
+ perform pg_advisory_xact_lock(1210001);
+ delete from yca.forms121 where submitted&lt;now()-interval &#x27;7 days&#x27;;
+ if (select count(*) from yca.forms121 where submitted&gt;now()-interval &#x27;1 hour&#x27; and ip_tag=bucket)&gt;=25
+ or (select count(*) from yca.forms121 where submitted&gt;now()-interval &#x27;1 hour&#x27; and address=addr)&gt;=5
+ or (select count(*) from yca.forms121)&gt;2500 then raise exception &#x27;Try later&#x27;;end if;
+ insert into yca.forms121(address,ip_tag,application) values(addr,bucket,payload) returning ticket into ticket_id;
+ return ticket_id;
+end $$;
+revoke all on function public.yca_stage121(text,text,text,jsonb) from public,authenticated;
+grant execute on function public.yca_stage121(text,text,text,jsonb) to anon;
+-- Only the Vercel backend knows this bridge key. Never expose it to client JS.
+create or replace function public.yca_desk12(secret_key text, expected bigint default null, replacement jsonb default null)
+returns jsonb language plpgsql security definer set search_path=&#x27;&#x27; as $$
+declare who uuid:=auth.uid(); r text:=yca.pre12(); addr text; rec yca.desk12%rowtype;
+begin
+ if not exists(select from yca.studio_store where id and bridge=secret_key and length(bridge)=64) then raise exception &#x27;Unavailable&#x27;;end if;
+ if who is null then
+  if auth.role() is distinct from &#x27;anon&#x27; then raise exception &#x27;Unavailable&#x27;;end if;
+ else
+  select lower(email) into addr from auth.users where id=who and deleted_at is null and email_confirmed_at is not null;
+  if addr is null or r is null or r not in (&#x27;admin&#x27;,&#x27;member&#x27;) or not exists(select from auth.sessions where user_id=who and id::text=auth.jwt()-&gt;&gt;&#x27;session_id&#x27;) then raise exception &#x27;Verify sign-in&#x27;;end if;
+ end if;
+ if replacement is not null then
+  if jsonb_typeof(replacement-&gt;&#x27;apps&#x27;) is distinct from &#x27;object&#x27; or octet_length(replacement::text)&gt;3500000 then raise exception &#x27;Review storage&#x27;;end if;
+  update yca.desk12 set body=replacement,rev=rev+1 where id and rev=expected;
+  return jsonb_build_object(&#x27;saved&#x27;,found);
+ end if;
+ select * into strict rec from yca.desk12 where id;
+ return jsonb_build_object(&#x27;who&#x27;,who,&#x27;email&#x27;,addr,&#x27;admin&#x27;,r=&#x27;admin&#x27;,&#x27;rev&#x27;,rec.rev,&#x27;data&#x27;,rec.body,&#x27;session&#x27;,auth.jwt()-&gt;&gt;&#x27;session_id&#x27;,
+ &#x27;intake&#x27;,121,
+ &#x27;accounts&#x27;,coalesce((select jsonb_agg(jsonb_build_object(&#x27;id&#x27;,u.id,&#x27;email&#x27;,lower(u.email))) from auth.users u where u.deleted_at is null and u.email_confirmed_at is not null and coalesce(u.banned_until,&#x27;-infinity&#x27;::timestamptz)&lt;=now()),&#x27;[]&#x27;::jsonb),
+ &#x27;staff&#x27;,coalesce((select jsonb_agg(jsonb_build_object(&#x27;uid&#x27;,f.uid,&#x27;email&#x27;,lower(u.email),&#x27;kind&#x27;,f.kind,&#x27;active&#x27;,u.deleted_at is null and u.email_confirmed_at is not null and coalesce(u.banned_until,&#x27;-infinity&#x27;::timestamptz)&lt;=now())) from yca.staff f join auth.users u on u.id=f.uid),&#x27;[]&#x27;::jsonb),
+ &#x27;intakeRows&#x27;,coalesce((select jsonb_agg(jsonb_build_object(&#x27;id&#x27;,u.id,&#x27;email&#x27;,lower(u.email),&#x27;form&#x27;,t.application,&#x27;verified&#x27;,u.email_confirmed_at))
+ from yca.forms121 t join auth.users u on u.raw_user_meta_data-&gt;&gt;&#x27;academy_ticket&#x27;=t.ticket::text and lower(u.email)=t.address
+ where u.deleted_at is null and u.created_at between t.submitted and t.submitted+interval &#x27;20 minutes&#x27;
+ and t.submitted&gt;now()-interval &#x27;7 days&#x27; and not (rec.body-&gt;&#x27;apps&#x27; ? u.id::text)
+ and not exists(select from yca.staff f where f.uid=u.id)),&#x27;[]&#x27;::jsonb),
+ &#x27;locked&#x27;,exists(select from yca.v6_policy where locked),
+ &#x27;verified&#x27;,case when r=&#x27;admin&#x27; then (select coalesce(jsonb_agg(jsonb_build_object(&#x27;id&#x27;,u.id,&#x27;email&#x27;,u.email,&#x27;confirmed&#x27;,u.email_confirmed_at is not null,&#x27;created&#x27;,u.created_at)),&#x27;[]&#x27;) from auth.users u where u.deleted_at is null and not exists(select from yca.staff f where f.uid=u.id) and (rec.body-&gt;&#x27;apps&#x27;-&gt;(u.id::text)-&gt;&gt;&#x27;email&#x27;) is distinct from lower(u.email)) end);
+end $$;
+revoke all on function public.yca_desk12(text,bigint,jsonb) from public;
+grant execute on function public.yca_desk12(text,bigint,jsonb) to anon,authenticated;$ddl$;
+end if;
+if to_regprocedure(&#x27;public.yca_stage121(text,text,text,jsonb)&#x27;) is null or position(&#x27;intakeRows&#x27; in pg_get_functiondef(&#x27;public.yca_desk12(text,bigint,jsonb)&#x27;::regprocedure))=0 then raise exception &#x27;Incomplete V12.1&#x27;; end if;
+end $up$;
+create or replace function yca.v5_active(k jsonb) returns boolean language sql stable set search_path=&#x27;&#x27; as $$
+ with d as (select (now() at time zone &#x27;Asia/Taipei&#x27;)::date today)
+ select coalesce(coalesce(nullif(k-&gt;&gt;&#x27;start13&#x27;,&#x27;&#x27;)::date,&#x27;-infinity&#x27;::date)&lt;=today and
+ case coalesce(k-&gt;&gt;&#x27;mode&#x27;,&#x27;Automatic&#x27;)
+ when &#x27;Grant&#x27; then nullif(k-&gt;&gt;&#x27;grant&#x27;,&#x27;&#x27;)::date&gt;=today
+ when &#x27;Lifetime&#x27; then true
+ when &#x27;Complimentary&#x27; then coalesce(nullif(k-&gt;&gt;&#x27;until&#x27;,&#x27;&#x27;)::date,&#x27;infinity&#x27;::date)&gt;=today
+ when &#x27;Calendar&#x27; then nullif(k-&gt;&gt;&#x27;until&#x27;,&#x27;&#x27;)::date&gt;=today and (k#&gt;&gt;&#x27;{summary,due}&#x27;)::numeric&lt;=0 and (k#&gt;&gt;&#x27;{summary,left}&#x27;)::int+(k#&gt;&gt;&#x27;{summary,used}&#x27;)::int&gt;0
+ when &#x27;Automatic&#x27; then (k#&gt;&gt;&#x27;{summary,left}&#x27;)::int&gt;0 and (k#&gt;&gt;&#x27;{summary,due}&#x27;)::numeric&lt;=0 and coalesce(nullif(k-&gt;&gt;&#x27;until&#x27;,&#x27;&#x27;)::date,&#x27;infinity&#x27;::date)&gt;=today
+ else false end,false) from d
+$$;
+create or replace function yca.visible(item jsonb) returns boolean language sql stable set search_path=&#x27;&#x27; as $$
+ select coalesce((item-&gt;&gt;&#x27;audience&#x27;=&#x27;public&#x27; or
+ (item-&gt;&gt;&#x27;audience&#x27;=&#x27;members&#x27; and public.yca_role() in (&#x27;admin&#x27;,&#x27;designer&#x27;)) or
+ (item-&gt;&gt;&#x27;audience&#x27;=&#x27;active&#x27; and public.yca_role()=&#x27;admin&#x27;) or
+ (item-&gt;&gt;&#x27;audience&#x27; in (&#x27;members&#x27;,&#x27;active&#x27;) and public.yca_role()=&#x27;member&#x27; and exists(select from yca.v5_children() c where yca.v5_active(c) and coalesce(c#&gt;&gt;&#x27;{rules13,downloads}&#x27;,&#x27;Default&#x27;)&lt;&gt;&#x27;Block&#x27;)))
+ and coalesce(nullif(item-&gt;&gt;&#x27;start&#x27;,&#x27;&#x27;)::timestamptz,&#x27;-infinity&#x27;)&lt;=now()
+ and coalesce(nullif(item-&gt;&gt;&#x27;end&#x27;,&#x27;&#x27;)::timestamptz,&#x27;infinity&#x27;)&gt;now(),false)
+$$;
+do $update$ declare src text;begin
+ src:=pg_get_functiondef(&#x27;public.yca_nine(text,text,jsonb)&#x27;::regprocedure);
+ if position(&#x27;rules13&#x27; in src)=0 then
+ src:=replace(src,$a$&#x27;active&#x27;,yca.v5_active(s.body)$a$,$a$&#x27;active&#x27;,yca.v5_active(s.body),&#x27;rules13&#x27;,s.body-&gt;&#x27;rules13&#x27;,&#x27;until13&#x27;,s.body-&gt;&gt;&#x27;until&#x27;,&#x27;start13&#x27;,s.body-&gt;&gt;&#x27;start13&#x27;,&#x27;grant13&#x27;,s.body-&gt;&gt;&#x27;grant&#x27;$a$);
+ if position(&#x27;rules13&#x27; in src)=0 then raise exception &#x27;Unexpected family bridge&#x27;;end if;
+ execute src;
+ end if;
+ src:=pg_get_functiondef(&#x27;public.yca_studio_bridge(text,bigint,jsonb)&#x27;::regprocedure);
+ if position(&#x27;rules13&#x27; in src)=0 then
+ src:=replace(src,$a$&#x27;profiles&#x27;,profiles$a$,$a$&#x27;profiles&#x27;,profiles,&#x27;rules13&#x27;,(select coalesce(jsonb_object_agg(k.id,k.body-&gt;&#x27;rules13&#x27;),&#x27;{}&#x27;::jsonb) from yca.v5_students k where (profiles-&gt;(me::text)) ? k.id)$a$);
+ if position(&#x27;rules13&#x27; in src)=0 then raise exception &#x27;Unexpected Studio bridge&#x27;; end if;
+ execute src;
+ end if;
+ src:=pg_get_functiondef(&#x27;public.yca_desk12(text,bigint,jsonb)&#x27;::regprocedure);
+ if position(&#x27;aal13&#x27; in src)=0 then
+ src:=replace(src,$a$&#x27;intake&#x27;,121$a$,$a$&#x27;intake&#x27;,121,&#x27;aal13&#x27;,auth.jwt()-&gt;&gt;&#x27;aal&#x27;$a$);
+ if position(&#x27;aal13&#x27; in src)=0 then raise exception &#x27;Unexpected registration bridge&#x27;;end if;
+ execute src;
+ end if;
+end $update$;
+create or replace function public.yca_family() returns jsonb language sql stable security definer set search_path=&#x27;&#x27; as $$
+ select coalesce(jsonb_agg(jsonb_build_object(
+ &#x27;name&#x27;,k-&gt;&gt;&#x27;name&#x27;,&#x27;level&#x27;,k-&gt;&gt;&#x27;group&#x27;,&#x27;active&#x27;,yca.v5_active(k),&#x27;until&#x27;,k-&gt;&gt;&#x27;until&#x27;,
+ &#x27;left&#x27;,k#&gt;&#x27;{summary,left}&#x27;,&#x27;due&#x27;,k#&gt;&#x27;{summary,due}&#x27;,
+ &#x27;lessons&#x27;,case when yca.v5_active(k) and coalesce(k#&gt;&gt;&#x27;{rules13,Lesson}&#x27;,&#x27;&#x27;)&lt;&gt;&#x27;Block&#x27; then (select jsonb_agg(jsonb_build_object(&#x27;title&#x27;,l.body-&gt;&gt;&#x27;title&#x27;,&#x27;date&#x27;,l.body-&gt;&gt;&#x27;date&#x27;,&#x27;feedback&#x27;,r.body-&gt;&gt;&#x27;note&#x27;,
+ &#x27;status&#x27;,coalesce(r.body-&gt;&gt;&#x27;status&#x27;,case when r.body is null then null when (r.body-&gt;&gt;&#x27;present&#x27;)::boolean then &#x27;Present&#x27; else &#x27;Absent&#x27; end),
+ &#x27;scores&#x27;,r.body-&gt;&#x27;scores&#x27;,&#x27;skills&#x27;,l.body-&gt;&#x27;skills&#x27;,&#x27;task&#x27;,case when yca.v5_active(k) and coalesce(k#&gt;&gt;&#x27;{rules13,Homework}&#x27;,&#x27;&#x27;)&lt;&gt;&#x27;Block&#x27; then l.body-&gt;&gt;&#x27;task&#x27; end) order by l.body-&gt;&gt;&#x27;date&#x27; desc)
+ from yca.v5_lessons l left join yca.v5_records r on r.id=(k-&gt;&gt;&#x27;id&#x27;)||l.id
+ where l.body-&gt;&gt;&#x27;release&#x27;=&#x27;Shared&#x27; and coalesce(nullif(l.body-&gt;&gt;&#x27;releaseDate&#x27;,&#x27;&#x27;)::date,&#x27;-infinity&#x27;::date)&lt;=(now() at time zone &#x27;Asia/Taipei&#x27;)::date and (r.id is not null or (yca.v5_active(k) and l.body-&gt;&gt;&#x27;group&#x27;=k-&gt;&gt;&#x27;group&#x27;))) else &#x27;[]&#x27;::jsonb end,
+ &#x27;payments&#x27;,(select jsonb_agg(jsonb_build_object(&#x27;date&#x27;,p.body-&gt;&gt;&#x27;date&#x27;,&#x27;amount&#x27;,p.body-&gt;&#x27;fee&#x27;,&#x27;count&#x27;,p.body-&gt;&#x27;count&#x27;,&#x27;id&#x27;,p.id) order by p.pos) from yca.v5_payments p where p.body-&gt;&gt;&#x27;sid&#x27;=k-&gt;&gt;&#x27;id&#x27; and p.body-&gt;&gt;&#x27;voided&#x27; is null),
+ &#x27;awards&#x27;,(select jsonb_agg(jsonb_build_object(&#x27;chapter&#x27;,a.body-&gt;&gt;&#x27;chapter&#x27;,&#x27;date&#x27;,a.body-&gt;&gt;&#x27;date&#x27;,&#x27;coach&#x27;,a.body-&gt;&gt;&#x27;coach&#x27;,&#x27;school&#x27;,a.body-&gt;&gt;&#x27;school&#x27;,&#x27;id&#x27;,a.id)) from yca.v5_awards a where a.body-&gt;&gt;&#x27;sid&#x27;=k-&gt;&gt;&#x27;id&#x27; and yca.v5_active(k) and coalesce(k#&gt;&gt;&#x27;{rules13,awards}&#x27;,&#x27;&#x27;)&lt;&gt;&#x27;Block&#x27; /* awards13 */)
+ )),&#x27;[]&#x27;::jsonb) from yca.v5_children() k where public.yca_role()=&#x27;member&#x27;
+$$;
+create or replace function yca.track9() returns trigger language plpgsql security definer set search_path=&#x27;&#x27; as $$
+declare n int; u int; prevpaid numeric;
+begin
+ if tg_op=&#x27;DELETE&#x27; then delete from yca.nine_cycles where sid=old.id; return old;end if;
+ if tg_op=&#x27;UPDATE&#x27; then prevpaid:=(old.body#&gt;&gt;&#x27;{summary,paid}&#x27;)::numeric;end if;
+ n:=(new.body#&gt;&gt;&#x27;{summary,left}&#x27;)::int;u:=(new.body#&gt;&gt;&#x27;{summary,used}&#x27;)::int;
+ insert into yca.nine_cycles as t(sid,credits,remaining,since) values(new.id,n+u,n,null)
+ on conflict(sid) do update set
+ cycle=case when excluded.credits&gt;t.credits and excluded.remaining&gt;1 then gen_random_uuid() else t.cycle end,
+ since=case when excluded.remaining=t.remaining then t.since when excluded.remaining in (0,1,2) and excluded.remaining&lt;t.remaining and excluded.credits=t.credits then now() else null end,
+ paid_at=case when (new.body#&gt;&gt;&#x27;{summary,paid}&#x27;)::numeric&gt;prevpaid then now() when (new.body#&gt;&gt;&#x27;{summary,paid}&#x27;)::numeric&lt;prevpaid then null else t.paid_at end,
+ credits=excluded.credits,remaining=excluded.remaining;
+ return new;
+end $$;
+-- Prevent accidental removal of the last administrator through a normal row change.
+create or replace function yca.protect_admin13() returns trigger language plpgsql security definer set search_path=&#x27;&#x27; as $$
+begin
+ if old.kind=&#x27;admin&#x27; and (tg_op=&#x27;DELETE&#x27; or new.kind is distinct from &#x27;admin&#x27;) then
+ perform pg_advisory_xact_lock(1300130);
+ if not exists(select 1 from yca.staff f join auth.users u on u.id=f.uid where f.kind=&#x27;admin&#x27; and f.uid&lt;&gt;old.uid and u.email_confirmed_at is not null and u.deleted_at is null and coalesce(u.banned_until,&#x27;-infinity&#x27;::timestamptz)&lt;=now()) then raise exception &#x27;Keep another verified Academy administrator&#x27;;end if;
+ end if;
+ if tg_op=&#x27;DELETE&#x27; then return old;end if;
+ return new;
+end $$;
+revoke all on function yca.protect_admin13() from public,anon,authenticated;
+do $guard$ begin
+ if not exists(select from pg_trigger where tgrelid=&#x27;yca.staff&#x27;::regclass and tgname=&#x27;protect_admin13&#x27;) then
+ create trigger protect_admin13 before delete or update on yca.staff for each row execute function yca.protect_admin13();
+ end if;
+end $guard$;
+notify pgrst,&#x27;reload schema&#x27;;
+commit;
+</textarea><button>Copy entire box</button></details><p>Run once on the test database, followed by box 3. A successful installation can show “No rows returned”.</p><details><summary>3 · Verify — read only</summary><textarea readonly spellcheck=false>select (select count(*) from yca.v5_students) as students,
+(select count(*) from yca.v5_links) as family_links,
+(select count(*) from jsonb_object_keys(body-&gt;&#x27;apps&#x27;)) as applications,
+(select relrowsecurity from pg_class where oid=&#x27;yca.desk12&#x27;::regclass)
+and not has_table_privilege(&#x27;anon&#x27;,&#x27;yca.desk12&#x27;,&#x27;SELECT&#x27;)
+and not has_table_privilege(&#x27;authenticated&#x27;,&#x27;yca.desk12&#x27;,&#x27;UPDATE&#x27;)
+and to_regprocedure(&#x27;public.yca_desk12(text,bigint,jsonb)&#x27;) is not null
+and position(&#x27;yca.pre12&#x27; in pg_get_functiondef(&#x27;public.yca_role()&#x27;::regprocedure))&gt;0 and to_regprocedure(&#x27;public.yca_stage121(text,text,text,jsonb)&#x27;) is not null
+and (select relrowsecurity from pg_class where oid=&#x27;yca.forms121&#x27;::regclass)
+and not has_table_privilege(&#x27;anon&#x27;,&#x27;yca.forms121&#x27;,&#x27;SELECT&#x27;)
+and not has_table_privilege(&#x27;authenticated&#x27;,&#x27;yca.forms121&#x27;,&#x27;INSERT&#x27;) and position(&#x27;start13&#x27; in pg_get_functiondef(&#x27;yca.v5_active(jsonb)&#x27;::regprocedure))&gt;0
+and position(&#x27;rules13&#x27; in pg_get_functiondef(&#x27;public.yca_studio_bridge(text,bigint,jsonb)&#x27;::regprocedure))&gt;0
+and position(&#x27;rules13&#x27; in pg_get_functiondef(&#x27;public.yca_nine(text,text,jsonb)&#x27;::regprocedure))&gt;0
+and position(&#x27;awards13&#x27; in pg_get_functiondef(&#x27;public.yca_family()&#x27;::regprocedure))&gt;0
+and not yca.v5_active(&#x27;{&quot;mode&quot;:&quot;Paused&quot;,&quot;summary&quot;:{&quot;left&quot;:8,&quot;due&quot;:0}}&#x27;)
+and not yca.v5_active(&#x27;{&quot;mode&quot;:&quot;Automatic&quot;,&quot;summary&quot;:{&quot;left&quot;:0,&quot;due&quot;:0}}&#x27;)
+and not yca.v5_active(&#x27;{&quot;mode&quot;:&quot;Automatic&quot;,&quot;until&quot;:&quot;2001-01-01&quot;,&quot;summary&quot;:{&quot;left&quot;:8,&quot;due&quot;:0}}&#x27;)
+and not yca.v5_active(&#x27;{&quot;mode&quot;:&quot;Automatic&quot;,&quot;summary&quot;:{&quot;left&quot;:8,&quot;due&quot;:10}}&#x27;)
+and yca.v5_active(&#x27;{&quot;mode&quot;:&quot;Automatic&quot;,&quot;summary&quot;:{&quot;left&quot;:8,&quot;due&quot;:0}}&#x27;)
+and yca.v5_active(&#x27;{&quot;mode&quot;:&quot;Lifetime&quot;}&#x27;) as structural_checks
+from yca.desk12;
+</textarea><button>Copy entire box</button></details><p>Require one row, structural_checks = true and expected counts. Check the accounts and permissions separately.</p></section>
+<section><h2>3　Upload the website</h2><ol><li>Compare the new Academy folder with your GitHub files. Preserve any custom changes made since the 12.1 package. On your test branch upload the Academy folder at repository root so that <code>Academy/build.mjs</code> exists exactly once. Keep Database, Email, guide, audit and Tests outside the web root. Keep Academy/tests inside.</li>
+<li>Vercel project settings should use root <code>Academy</code>. The included vercel.json specifies <code>node build.mjs</code> and <code>dist</code>. Keep the existing family and Studio variables. Match SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and STUDIO_KEY to the target project. Do not copy production secrets into test.</li><li>Keep <code>DESK_SEND=NO</code>, <code>SEND_REMINDERS=NO</code> and <code>MANUAL_CONFIRM=NO</code> for first tests. Use <code>ACADEMY_URL</code> with the website origin only. Configure Supabase email confirmation, Site URL and approved redirects for the matching domain. Use an isolated mail catcher or your own test address. Redeploy after variable changes.</li>
+<li>Sign in again. Run the acceptance checklist in the audit. Once successful, schedule a quiet period, pause registration and sending, take a fresh backup, run boxes 2 and 3 on production, then merge the tested Academy folder into main. Wait for Ready. Check the live site before resuming delivery. If a committed upgrade fails, pause writes and restore the matching database backup and previous deployment together with your database operator.</li></ol></section>
+<section><h2>4　Daily use</h2><p><b>Manage academy → Members → Membership</b> opens the policy, date, days, permissions and history. Set Automatic for normal eight-class packages. Leave the end blank for credits only. The end date includes the whole day in Taiwan. A pending balance blocks learning immediately. Under Automatic, recording a full renewal restores access if the package date, approval and link are valid. Check an old end date when renewing.</p>
+<p><b>Calendar</b> ignores remaining classes and requires a paid-up package and end date. <b>Paused</b> preserves the date. Adjust the end manually after a holiday. <b>Grant</b> overrides debt through the grant date. <b>Complimentary</b> uses an optional end. <b>Lifetime</b> ignores debt and end date. Return to Automatic to restart credit checks.</p>
+<p><b>Settings → Learning defaults</b> sets the baseline. Students inherit it unless you choose Allow or Block. Classroom, consent and safety limits still apply. <b>Members → Membership review</b> helps check links, names and balance issues. Under Open → Refund record only money you have already returned. The original is voided and a net replacement is retained on the original payment date. Check the accounting period manually.</p>
+<p><b>Users &amp; registrations → Applications</b> lists verified incomplete accounts. Ask an existing parent to sign in and complete the form. Review all seven rules, approve, link each child using the verified guardian address and check payment. Never register the same parent twice.</p>
+<p><b>Family → Reminders &amp; limits</b> offers two credits left and date expiry with remaining credits. Both are opt-in settings. Check the bilingual templates. The daily job needs SEND_REMINDERS=YES, matching channel switches, verified links, opted-in recipients and working provider credentials. Check the pending queue first. DESK_SEND=YES separately enables application emails and announcements. No second cron is required.</p></section>
+<section><h2>5　Optional manual email confirmation</h2><aside>Use Resend verification first. Confirm manually only after independently establishing that the intended guardian controls the mailbox and created the account. Record how you checked. Never enter a password or one-time code in the reason.</aside>
+<ol><li>Use My account → Authenticator to enroll and verify the administrator. Keep a second verified administrator and a recovery plan.</li><li>For this option only, add two server variables in Vercel for the correct environment. Set <code>ACADEMY_AUTH_SECRET</code> to a dedicated Supabase secret key beginning <code>sb_secret_</code> from the same project. Set <code>MANUAL_CONFIRM</code> to <code>YES</code>. Keep the privileged key out of GitHub, screenshots, browser code and chat. Redeploy.</li>
+<li>Verify your authenticator in the current session. In Users &amp; registrations → Applications → Unverified select Confirm email manually. Type the exact email and reason. Refresh and review the application separately. If interrupted check Supabase Auth and history before retrying. Switch back to NO and redeploy to hide and disable the action.</li></ol></section>
+<section><h2>6　Email templates if upgrading from V11</h2><p>Keep working V12.1 templates. If coming from V11 use Supabase Auth email templates below. A branded sender also needs configured SMTP and a verified sender domain that you control. Never use vercel.app as your sending domain.</p><details><summary>Change · email template</summary><textarea readonly spellcheck=false>&lt;div style=&quot;background:#f6f3eb;padding:22px;font:16px/1.65 Arial,sans-serif;color:#153d31&quot;&gt;&lt;div style=&quot;max-width:540px;margin:auto;background:white;padding:24px;border-top:6px solid #ffce44&quot;&gt;&lt;img width=&quot;56&quot; alt=&quot;YCA&quot; src=&quot;{{ .SiteURL }}/logo.webp&quot;&gt;&lt;h2&gt;Yunlin Chess Academy&lt;br&gt;雲林西洋棋學院&lt;/h2&gt;&lt;h3&gt;Confirm your email change · 確認變更信箱&lt;/h3&gt;&lt;p&gt;Confirm the requested email change. Please contact your coach to review family links.&lt;br&gt;請確認變更電子郵件，並聯絡教練確認學生帳戶連結。&lt;/p&gt;&lt;p&gt;&lt;a style=&quot;display:inline-block;background:#143d31;color:white;padding:12px 18px;border-radius:10px&quot; href=&quot;{{ .ConfirmationURL }}&quot;&gt;Confirm change · 確認變更&lt;/a&gt;&lt;/p&gt;&lt;p&gt;If you did not request this, ignore this email. Never share this link.&lt;br&gt;若非本人申請，請忽略此信。請勿轉寄此連結。&lt;/p&gt;&lt;/div&gt;&lt;/div&gt;</textarea><button>Copy entire box</button></details><details><summary>Confirm · email template</summary><textarea readonly spellcheck=false>&lt;div style=&quot;background:#f6f3eb;padding:22px;font:16px/1.65 Arial,sans-serif;color:#153d31&quot;&gt;&lt;div style=&quot;max-width:540px;margin:auto;background:white;padding:24px;border-top:6px solid #ffce44&quot;&gt;&lt;img width=&quot;56&quot; alt=&quot;YCA&quot; src=&quot;{{ .SiteURL }}/logo.webp&quot;&gt;&lt;h2&gt;Yunlin Chess Academy&lt;br&gt;雲林西洋棋學院&lt;/h2&gt;&lt;h3&gt;Verify your email · 驗證電子郵件&lt;/h3&gt;&lt;p&gt;Activate the account you requested. Your coach will review your family registration before opening lessons.&lt;br&gt;請啟用您申請的帳戶。教練將審核報名並確認上課資格。&lt;/p&gt;&lt;p&gt;&lt;a style=&quot;display:inline-block;background:#143d31;color:white;padding:12px 18px;border-radius:10px&quot; href=&quot;{{ .SiteURL }}/#activate={{ .TokenHash }}&quot;&gt;Verify email · 驗證信箱&lt;/a&gt;&lt;/p&gt;&lt;p&gt;If you did not request this, ignore this email. Never share this link.&lt;br&gt;若非本人申請，請忽略此信。請勿轉寄此連結。&lt;/p&gt;&lt;/div&gt;&lt;/div&gt;</textarea><button>Copy entire box</button></details><details><summary>Recovery · email template</summary><textarea readonly spellcheck=false>&lt;div style=&quot;background:#f6f3eb;padding:22px;font:16px/1.65 Arial,sans-serif;color:#153d31&quot;&gt;&lt;div style=&quot;max-width:540px;margin:auto;background:white;padding:24px;border-top:6px solid #ffce44&quot;&gt;&lt;img width=&quot;56&quot; alt=&quot;YCA&quot; src=&quot;{{ .SiteURL }}/logo.webp&quot;&gt;&lt;h2&gt;Yunlin Chess Academy&lt;br&gt;雲林西洋棋學院&lt;/h2&gt;&lt;h3&gt;Reset your password · 重設密碼&lt;/h3&gt;&lt;p&gt;Choose a new password on the Academy website.&lt;br&gt;請至學院網站設定新密碼。&lt;/p&gt;&lt;p&gt;&lt;a style=&quot;display:inline-block;background:#143d31;color:white;padding:12px 18px;border-radius:10px&quot; href=&quot;{{ .SiteURL }}/#reset={{ .TokenHash }}&quot;&gt;Reset password · 重設密碼&lt;/a&gt;&lt;/p&gt;&lt;p&gt;If you did not request this, ignore this email. Never share this link.&lt;br&gt;若非本人申請，請忽略此信。請勿轉寄此連結。&lt;/p&gt;&lt;/div&gt;&lt;/div&gt;</textarea><button>Copy entire box</button></details></section></main><script>document.querySelectorAll('button').forEach(b=>b.onclick=async()=>{let t=b.previousElementSibling;t.focus();t.select();try{await navigator.clipboard.writeText(t.value);b.textContent='Copied ✓'}catch{b.textContent='Selected · press ⌘C or Ctrl+C'}})</script></html>

@@ -109,13 +109,13 @@ async function handle(token,q){
  const s=await db(token,'get')
  require12(s.admin)
  const waiting=(x.verified||[]).filter(w=>!w.id||d.apps[w.id]?.email!==w.email?.toLowerCase()).map(w=>({...w,submitted:(x.intakeRows||[]).some(u=>u.id===w.id)}))
- return {admin:true,staff:x.staff||[],form:current(d),versions:d.versions||{},notes:d.notes||{},send:env.DESK_SEND==='YES',apps:d.apps,rev:x.rev,waiting,log:d.log,templates:d.templates,queue:d.queue.map(publicJob),settings:d.settings||{},receipts:d.receipts||{},production:env.VERCEL_ENV==='production',mailReady:!!(env.RESEND_API_KEY&&env.ACADEMY_FROM&&!env.ACADEMY_FROM.includes('resend.dev')),auto:env.SEND_REMINDERS==='YES',children:s.children.map(c=>({sid:c.id,name:c.name,group:c.group,line:!!d.apps[c.uid]?.profile?.notices&&!!allowed(c,'line'),email:!!d.apps[c.uid]?.profile?.notices&&!!allowed(c,'email'),due:c.summary?.due,left:c.summary?.left,uid:c.uid,active:c.active,mode:c.mode}))}
+ return {admin:true,manual13:!!env.ACADEMY_AUTH_SECRET&&env.MANUAL_CONFIRM==='YES',staff:x.staff||[],form:current(d),versions:d.versions||{},notes:d.notes||{},send:env.DESK_SEND==='YES',apps:d.apps,rev:x.rev,waiting,log:d.log,templates:d.templates,queue:d.queue.map(publicJob),settings:d.settings||{},receipts:d.receipts||{},production:env.VERCEL_ENV==='production',mailReady:!!(env.RESEND_API_KEY&&env.ACADEMY_FROM&&!env.ACADEMY_FROM.includes('resend.dev')),auto:env.SEND_REMINDERS==='YES',children:s.children.map(c=>({sid:c.id,name:c.name,group:c.group,line:!!d.apps[c.uid]?.profile?.notices&&!!allowed(c,'line'),email:!!d.apps[c.uid]?.profile?.notices&&!!allowed(c,'email'),due:c.summary?.due,left:c.summary?.left,uid:c.uid,active:c.active,mode:c.mode}))}
  }
  const app=a?.email===x.email?a:null
  let children=[]
  if(app?.state==='approved'){
  const s=await db(token,'get')
- children=s.children.filter(c=>c.uid===id).map(c=>({name:c.name,summary:c.summary,active:c.active,mode:c.mode,linked:c.meta?.guardian===id&&!!c.meta.lineId}))
+ children=s.children.filter(c=>c.uid===id).map(c=>({name:c.name,summary:c.summary,until:c.until13,start:c.start13,studio:c.rules13?.studio!=='Block',active:c.active,mode:c.mode,linked:c.meta?.guardian===id&&!!c.meta.lineId}))
  }
  return {app,email:x.email,children,form:current(d),signed:receipt(d,app)}
  }
@@ -135,6 +135,41 @@ async function handle(token,q){
  await save();return {ok:true}
  }
  require12(admin,'Administrator only')
+ if(q.op==='revoke13'){
+  require12(q.rev===x.rev&&Object.hasOwn(d.apps,q.id)&&!x.staff.some(f=>f.uid===q.id)&&x.accounts.some(z=>z.id===q.id&&z.email===d.apps[q.id].email))
+  const s=await db(token,'get')
+  require12(s.admin&&s.now)
+  const doc=s.settings||{}
+  doc.revoked??={}
+  doc.revoked[q.id]=s.now
+  const r=await db(token,'put',{key:'settings',config:s.config,register:s.register,rev:s.config,doc,action:'Revoke Academy sessions'})
+  require12(!r.conflict,'Refresh settings and retry')
+  log(x,'End Academy sessions',q.id);await save();return {ok:true}
+ }
+ if(q.op==='verify13'){
+  require12(env.MANUAL_CONFIRM==='YES'&&env.ACADEMY_AUTH_SECRET?.startsWith('sb_secret_'),'Manual confirmation disabled on server')
+  require12(x.aal13==='aal2','Verify your administrator authenticator first')
+  const u=x.verified?.find(z=>z.id===q.id&&!z.confirmed&&z.email===q.email)
+  require12(u&&q.id!==id&&!x.staff.some(f=>f.uid===q.id)&&q.confirm===true&&q.rev===x.rev,'Refresh before confirming')
+  const reason=txt(q.reason,140,8)
+  const url=env.SUPABASE_URL.replace(/\/$/,'')+'/auth/v1/admin/users/'+encodeURIComponent(u.id)
+  const request=async(method)=>{
+   const r=await fetch(url,{method,headers:{apikey:env.ACADEMY_AUTH_SECRET,'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(7000),body:method==='PUT'?JSON.stringify({email_confirm:true}):undefined})
+   require12(r.ok,'Auth request failed. Check user status before retrying.')
+   const z=await r.json()
+   require12(z.id===u.id&&z.email===u.email&&!z.new_email&&!z.banned_until&&!z.deleted_at,'Review account status in Auth')
+   return z
+  }
+  require12(!(await request('GET')).email_confirmed_at,'Already verified')
+  log(x,'Manual email verification requested · '+reason,u.id)
+  await save()
+  const changed=await request('PUT')
+  require12(changed.email_confirmed_at,'Check confirmation in Auth')
+  const current13=await store(token)
+  log(current13,'Manual email confirmation completed',u.id)
+  await store(token,current13)
+  return {ok:true}
+ }
  if(q.op==='publish'){
  publish(d,q);log(x,'Registration rules published · '+d.form.version);await save();return {ok:true}
  }

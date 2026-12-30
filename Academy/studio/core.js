@@ -26,6 +26,10 @@ function run(ctx,q,now=Date.now()){
  const profiles=ctx.profiles?.[me]||{}
  const student=q.student||Object.keys(profiles)[0]
  if(student)check(Object.hasOwn(profiles,student),'Select an active student')
+ const policy=admin?{}:ctx.rules13?.[student]||{}
+ const ok13=k=>policy[k]!=='Block'
+ const shared13=k=>admin||Object.values(ctx.rules13||{}).every(p=>p?.[k]!=='Block')
+ check(ok13('studio'),'Studio access paused. Contact the coach.')
  const owner=student?me+'/'+student:me
  check(admin||Object.hasOwn(roster,me),'Active membership required')
  s.rooms??=[];s.lessons??=[];s.rules??={};s.log??=[];s.scores??={};s.serial??=0
@@ -36,7 +40,7 @@ function run(ctx,q,now=Date.now()){
  const shared11=(uid,key)=>Object.entries(s.class10?.policy||{}).some(([k,d])=>k.startsWith(uid+'/')&&d[key]===false)
  function rights(uid){
  let per=s.rules[uid]||{},open=c.enabled&&c.mode!=='stop'&&hours(c,now)&&Object.hasOwn(roster,uid)
- return {online:open&&!shared11(uid,'online')&&c.mode!=='class'&&c.online&&per.online!==false,engine:open&&!shared11(uid,"engine")&&c.engine&&per.engine!==false,study:open&&c.study&&(uid!==me||child11.study!==false)}
+ return {online:open&&shared13('online')&&!shared11(uid,'online')&&c.mode!=='class'&&c.online&&per.online!==false,engine:open&&shared13('engine')&&!shared11(uid,"engine")&&c.engine&&per.engine!==false,study:open&&c.study&&(uid!==me||child11.study!==false)}
  }
  let active=r=>!r.result&&now-r.at<(r.b?86400000:300000)
  let own=r=>r.w===me||r.b===me
@@ -44,12 +48,13 @@ function run(ctx,q,now=Date.now()){
  let live=()=>s.rooms.filter(active)
  const can=r=>rights(r.w).online&&(!r.b||rights(r.b).online)&&!r.pause
  const a=q.action
+ if(room?.event&&a!=='leave'&&['move','draw'].includes(a))check(shared13('events'),'Tournament paused')
  const titles=['coach','review','skills','homework','lesson','exercise']
  const plan={coach:true,review:true,skills:true,lesson:true,exercise:true,homework:true,master:false,budget:0,reserve:1,student:false,daily:5,monthly:100,mode:'learn',hints:2,show:false,threshold:75,routine:'Is your king safe?\nWhich piece needs protection?\nWhat can you capture?',routineZh:'你的王安全嗎？\n哪個棋子需要保護？\n你可以吃哪個棋子？',...s.plan}
  const today=new Date(now+28800000).toISOString().slice(0,10)
  const ledger=s.usage?.month===today.slice(0,7)?s.usage:{month:today.slice(0,7),count:0}
  if(ledger.day!==today){ledger.day=today;ledger.calls={}}
- const eligible=l=>!l.forStudent||l.forStudent===owner
+ const eligible=l=>ok13('Lesson')&&ok13('Exercise')&&(!l.forStudent||l.forStudent===owner)
  const focus=(key=owner)=>s.lessons.filter(l=>(!l.forStudent||l.forStudent===key)&&l.goal!=='study').slice(0,25).map(l=>{
  const t=s.scores[l.id]?.[key];return {skill:l.skill||'other',attempts:t?.tries||0,solved:!!t?.passed}
  })
@@ -117,10 +122,11 @@ function run(ctx,q,now=Date.now()){
   const perm={...rights(me),hints:c.hints&&child11.hints!==false}
   if(room?.b){perm.engine=false;perm.study=false}
   if(c.mode==='class')perm.engine=false
-  const result10=require('../public/course10')({Chess,valid,admin,student,owner,profiles,people:admin?ctx.profiles||{}:{},id,s,now,perm,assessment:plan.mode==='assessment',active:admin||Object.hasOwn(roster,me),teacher:log,live:!!room?.b},q)
+  const result10=require('../public/course10')({Chess,valid,admin,student,owner,profiles,policy13:policy,people:admin?ctx.profiles||{}:{},id,s,now,perm,assessment:plan.mode==='assessment',active:admin||Object.hasOwn(roster,me),teacher:log,live:!!room?.b},q)
   return {...result10,save:save||result10.save}
  }
  if(a==='ask'){
+  check(ok13(q.tool==='homework'?'homeworkAI':q.tool),'AI permission off')
   check(plan.master&&titles.includes(q.tool)&&plan[q.tool]&&rights(me).study&&!noHelp()&&c.mode!=='class'&&plan.mode!=='assessment','AI is off for this activity')
   check(!room?.b,'Finish your game before using AI')
   check(admin||(child11.ai!==false&&plan.student&&titles.indexOf(q.tool)<4&&s.rules[me]?.ai!==false),'Coach approval needed')
@@ -263,8 +269,9 @@ function run(ctx,q,now=Date.now()){
  const perm=rights(me)
  if(noHelp()){perm.engine=false;perm.study=false}
  const e=s.event
- const cup=e&&(admin||e.players.includes(me))?{title:e.title,round:e.round,total:e.order.length-1,standing:e.players.map((u,i)=>({label:admin?roster[u]||'Inactive':'P'+(i+1),self:u===me,points:e.totals[u]})).sort((a,b)=>b.points-a.points),ready:e.pairs.every(p=>p.result)}:null
+ const cup=shared13('events')&&e&&(admin||e.players.includes(me))?{title:e.title,round:e.round,total:e.order.length-1,standing:e.players.map((u,i)=>({label:admin?roster[u]||'Inactive':'P'+(i+1),self:u===me,points:e.totals[u]})).sort((a,b)=>b.points-a.points),ready:e.pairs.every(p=>p.result)}:null
  function view(r){return {names:admin?[roster[r.w]||'Inactive',roster[r.b]||'…'].join(' vs '):undefined,clock:remaining(r),timeout:r.timeout,competition:!!r.event,id:r.id,side:r.w===me?'w':r.b===me?'b':'watch',joined:!!r.b,moves:r.moves,paused:!can(r),manual:!!r.pause,offer:!r.offer?'':r.offer===me?'mine':'theirs',result:r.result||'',at:r.at}}
+ for(const k of titles)if(!ok13(k==='homework'?'homeworkAI':k))plan[k]=false
  const teaching=Object.fromEntries(Object.entries(plan).filter(([k])=>admin||!k.endsWith('Prompt')))
  const out={teaching,aiAllowed:admin||(child11.ai!==false&&plan.student&&s.rules[me]?.ai!==false),profiles,student,cup,rating:s.ratings[me]??1000,admin,perm,config:c,open:hours(c,now),serial:s.serial,room:room?view(room):null,
  history:s.rooms.filter(r=>own(r)&&r.result).sort((x,y)=>y.at-x.at).slice(0,5).map(view),

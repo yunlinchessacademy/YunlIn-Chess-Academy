@@ -24,6 +24,7 @@ module.exports=async function handler(req,res){
   for(let n=0;n<4;n++){
    const ctx=await rpc({})
    if(ctx.version!==7)return error(503,'Run Studio 7 database setup first.')
+   if(!ctx.admin&&ctx.profiles?.[ctx.me]&&!ctx.rules13&&process.env.VERCEL_ENV==='production')return error(503,'Ask the coach to verify database version 13.')
    if(q.action==='ask'&&!ctx.admin){
     const account=await require('../studio/desk').store(Authorization)
     const a=account.data.apps[account.who]

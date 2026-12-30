@@ -114,15 +114,54 @@ function balance(s,d=data,date=today){
  for(let l of d.lessons){let r=d.records[s.id+l.id];if(r&&(r.charge??r.present))used++}
  let left=credits-used,due=price-paid,expired=!!s.until&&s.until<date
  let status=due>0?'Unpaid':due<0?'Overpaid':!rows.length?'No package':price===0?'Free':'Paid'
- let mode=s.mode||'Automatic',auto=left>0&&!expired&&due<=0
- let access=mode==='Suspended'?'Suspended':mode==='Limited'?'Limited':mode==='Grant'&&s.grant>=date?'Active':auto?'Active':'Limited'
- let state=expired?'Expired':left<0?'Overdrawn':left===0?(credits||used?'Expired':'No package'):left<=2?'Renew soon':'Current'
+ let mode=s.mode||'Automatic',future=!!s.start13&&s.start13>date
+ let auto=left>0&&!expired&&due<=0
+ let open=!future&&(mode==='Automatic'?auto:mode==='Grant'?!!s.grant&&s.grant>=date:mode==='Calendar'?!!s.until&&!expired&&due<=0&&credits>0:mode==='Lifetime'||mode==='Complimentary'&&!expired)
+ let access=open?'Active':mode==='Suspended'?'Suspended':mode==='Paused'?'Paused':'Limited'
+ let state=mode==='Paused'||mode==='Suspended'||mode==='Limited'?mode:future?'Upcoming':open&&mode!=='Automatic'?mode:mode==='Grant'||expired?'Expired':left<0?'Overdrawn':left===0?(credits||used?'Expired':'No package'):left<=2?'Renew soon':'Current'
  return {left,paid,due,used,credits,price,status,state,access,mode}
+}
+const controls13={studio:'Chess Studio',engine:'Stockfish',online:'Member games',Lesson:'Lessons',Exercise:'Exercises',Homework:'Homework',coach:'AI coach',skills:'AI skills',review:'AI analysis',homeworkAI:'AI homework',games:'Saved games',studies:'Studies',events:'Tournament play',awards:'Diplomas',downloads:'Member website materials'}
+function membership13(id){
+ const s=S(id),m=balance(s)
+ modal('Membership · '+esc(s.name),'<p>'+stamp(m.access)+' '+m.left+' classes left · '+money(m.due)+' due</p>'+choose('Access policy','mode',list5(['Automatic','Calendar','Paused','Limited','Suspended','Grant','Complimentary','Lifetime']),m.mode)+
+ '<p>Automatic ends when credits run out, payment is due or the date passes. Calendar requires a package, full payment and a date, and ignores remaining classes. Paused keeps the dates unchanged. Limited blocks learning. Suspended hides this student.</p>'+
+ '<p>Grant, Complimentary and Lifetime override debt and credits. Grant uses its own end date. Complimentary uses the optional package date. Lifetime ignores end dates. Switch back to Automatic to resume normal billing.</p>'+
+ input('Starts on','start13',s.start13,'date',false)+input('Package valid through · inclusive','until',s.until,'date',false)+input('Days from start · replaces package end','days','','number',false)+input('Grant through · inclusive','grant',s.grant,'date',false)+
+ '<details><summary>Learning permissions</summary><p>Allow still respects Academy safety settings, family consent and assignment restrictions. Shared games and engine restrictions can affect siblings.</p>'+Object.entries(controls13).map(([k,n])=>choose(n,k,list5(['Default','Allow','Block']),s.choices13?.[k]||'Default')).join('')+'</details>'+input('Reason for change','reason')+
+ '<details><summary>Change history</summary>'+(s.history13||[]).map(h=>'<p>'+esc(h.at+' · '+h.actor+' · '+h.mode+' · '+h.reason)+'</p>').join('')+'</details>',(f,d)=>{
+ const u=d.students.find(z=>z.id===id)
+ if(f.days){const n=Number(f.days);if(!Number.isInteger(n)||n<1||n>3650)return alert('Choose 1–3650 days');f.start13||=today;f.until=new Date(Date.parse(f.start13)+86400000*(n-1)).toISOString().slice(0,10)}
+ if(!f.reason.trim()||f.mode==='Grant'&&(!f.grant||f.grant<today)||f.mode==='Calendar'&&!f.until||f.start13&&(f.mode==='Grant'?f.grant:f.until)&&(f.mode==='Grant'?f.grant:f.until)<f.start13)return alert('Check dates and reason.')
+ const rules13=Object.fromEntries(Object.keys(controls13).map(k=>[k,f[k]||'Default']))
+ Object.assign(u,{mode:f.mode,start13:f.start13,until:f.until,grant:f.grant,choices13:rules13})
+ const next=balance(u,d)
+ if(!confirm(s.name+' · '+m.access+' → '+next.access+' · '+f.mode+' · '+f.reason+'?'))return
+ u.history13=[{at:new Date().toISOString(),actor:demo5?'Practice':getSession()?.email,mode:u.mode,reason:f.reason,rules13,until:u.until,grant:u.grant,start:u.start13},...(s.history13||[])].slice(0,40)
+ save(d,'Membership · '+id+' · '+f.mode)
+ },'Review change')
+}
+function invite13(){
+ const url=location.origin+'/desk.html#register'
+ modal('Invite a family','<p>Share this registration link privately. Only link the verified parent after reviewing their application.</p><input readonly onclick="this.select()" value="'+esc(url)+'"><p><a href="mailto:?subject=Yunlin%20Chess%20Academy&amp;body='+encodeURIComponent('Register · 註冊 '+url)+'">Open an email draft</a></p>')
+}
+function review13(){
+ let rows=data.students.map(s=>{
+ const m=balance(s),issues=[]
+ if(!s.guardian)issues.push('No guardian link')
+ if(data.students.some(x=>x.id!==s.id&&x.name.trim().toLowerCase()===s.name.trim().toLowerCase()))issues.push('Matching name')
+ if(m.paid>0&&m.access!=='Active')issues.push('Paid history · '+m.state)
+ if(m.access==='Active'&&(m.due>0||m.left<1))issues.push('Access exception · '+m.mode)
+ if(['left','paid','used','due'].some(k=>s.summary?.[k]!==m[k]))issues.push('Balance mismatch')
+ return issues.length?'<div class="item wrap"><b>'+esc(s.name)+'</b> '+esc(issues.join(' / '))+memberAction(s,'profile','Review')+'</div>':''
+ }).join('')
+ modal('Membership review','<p>Check identity before linking families. An exception may be intentional.</p>'+btn('Review balances','checkBalances11()','gold')+' <a href="desk.html">Unlinked accounts</a>'+(rows||'<p>No register flags.</p>'))
 }
 function project5(d){
  prepare(d)
  for(let s of d.students){
  let m=balance(s,d)
+ if(s.choices13||d.defaults13)s.rules13=Object.fromEntries(Object.keys(controls13).map(k=>[k,(!s.choices13?.[k]||s.choices13[k]==='Default')?d.defaults13?.[k]||'Allow':s.choices13[k]]))
  s.summary={left:m.left,due:m.due,paid:m.paid,used:m.used}
  }
  return d
@@ -149,27 +188,27 @@ function memberAction(s,fn,label,c){return button5(label,fn+"('"+s.id+"')",c)}
 function memberTable(a){
  return a.length?table(['Member / level','Classes left','Payment','Access','Actions'],a.map(s=>{
  let m=balance(s)
- return '<tr><td>'+memberAction(s,'profile',idrow(s),'plain')+'<small>'+esc(s.group)+' · '+esc(s.family||s.school||'')+'</small></td><td><b class=big>'+m.left+'</b> '+badges(m)+(s.until?'<small>Until '+esc(s.until)+'</small>':'')+'</td><td>'+stamp(m.status,m.due>0?'red':m.status==='Paid'?'green':'')+(m.due?'<small>'+money(Math.abs(m.due))+(m.due>0?' due':' extra')+'</small>':'')+'</td><td>'+stamp(m.access,m.access==='Active'?'green':m.access==='Suspended'?'red':'')+'</td><td><div class=row>'+memberAction(s,'payment',m.due>0?'Collect':'Renew','gold')+memberAction(s,'profile','Open')+'</div></td></tr>'
+ return '<tr><td>'+memberAction(s,'profile',idrow(s),'plain')+'<small>'+esc(s.group)+' · '+esc(s.family||s.school||'')+'</small></td><td><b class=big>'+m.left+'</b> '+badges(m)+(s.until?'<small>Until '+esc(s.until)+'</small>':'')+'</td><td>'+stamp(m.status,m.due>0?'red':m.status==='Paid'?'green':'')+(m.due?'<small>'+money(Math.abs(m.due))+(m.due>0?' due':' extra')+'</small>':'')+'</td><td>'+stamp(m.access,m.access==='Active'?'green':m.access==='Suspended'?'red':'')+'</td><td><div class=row>'+memberAction(s,'payment',m.due>0?'Collect':'Renew','gold')+memberAction(s,'membership13','Membership')+memberAction(s,'profile','Open')+'</div></td></tr>'
  })).replace('<table>','<table class=membertable>'):empty('No matching members.')
 }
 function filterRoster(q=search5){search5=q;$('#list').innerHTML=memberTable(matches())}
 function matches(){return data.students.filter(s=>{
  const m=balance(s)
- return [s.name,s.group,s.email,s.school,s.family,s.id,s.chinese].join(' ').toLowerCase().includes(search5.toLowerCase())&&
+ return [s.name,s.group,s.email,s.guardian,s.school,s.family,s.id,s.chinese].join(' ').toLowerCase().includes(search5.toLowerCase())&&
  (segment==='All'||[m.state,m.status,m.access].includes(segment)||segment==='Attention'&&needs(m)||segment==='Trial'&&s.trial==='Yes')
 })}
-const needs=m=>m.left<=2||m.due>0||m.state==='Expired'
+const needs=m=>m.mode==='Automatic'&&m.left<=2||m.due>0||m.state==='Expired'
 function showMembers(f='All'){segment=f;search5='';go(1)}
-function roster(){return '<section class=panel>'+bar('Members · '+data.students.length,btn('Add member','editStudent()','gold',10))+'<div class="filters pad"><input aria-label="Find a member" placeholder="Name, family, school or level" value="'+esc(search5)+'" oninput="filterRoster(this.value)"><select aria-label="Filter" onchange="segment=this.value;filterRoster()">'+opt(list5(['All','Attention','Paid','Unpaid','No package','Renew soon','Expired','Overdrawn','Trial','Active','Limited','Suspended']),segment)+'</select>'+button5('Export CSV','exportMembers()')+'</div><div id=list>'+memberTable(matches())+'</div></section>'}
+function roster(){return '<section class=panel>'+btn('Membership review','review13()','outline')+btn('Invite family','invite13()','outline')+bar('Members · '+data.students.length,btn('Add member','editStudent()','gold',10))+'<div class="filters pad"><input aria-label="Find a member" placeholder="Name, family, school or level" value="'+esc(search5)+'" oninput="filterRoster(this.value)"><select aria-label="Filter" onchange="segment=this.value;filterRoster()">'+opt(list5(['All','Attention','Paid','Unpaid','No package','Renew soon','Expired','Overdrawn','Trial','Active','Limited','Suspended','Paused','Upcoming','Grant','Calendar','Lifetime','Complimentary']),segment)+'</select>'+button5('Export CSV','exportMembers()')+'</div><div id=list>'+memberTable(matches())+'</div></section>'}
 function home(){
  let members=data.students.map(s=>[s,balance(s)]),count=f=>members.filter(([s,m])=>f(m)).length
  let due=members.reduce((x,[s,m])=>x+Math.max(m.due,0),0)
  let urgency=members.filter(([s,m])=>needs(m)).sort((a,b)=>b[1].due-a[1].due||a[1].left-b[1].left).map(x=>x[0])
- return quick6()+'<section class=welcome><div><small>YUNLIN CHESS ACADEMY &nbsp; / &nbsp; '+(demo5?'PRACTICE':'ADMINISTRATION')+'</small><h1>Class overview</h1><p>'+money(due)+' outstanding · '+eligible().length+' diplomas ready</p><div class="row wrap">'+btn('Take attendance',data.lessons.length?'go(3)':'editLesson()','gold',3)+btn('Add member','editStudent()','outline',10)+btn('Record payment','payment()','outline',7)+'</div></div><img src="logo.webp" alt=""></section><div class=stats>'+[['Members',members.length,'All',1],['Unpaid',count(m=>m.due>0),'Unpaid',7],['1–2 left',count(m=>m.state==='Renew soon'),'Renew soon',9],['Expired',count(m=>m.state==='Expired'),'Expired',4]].map(([title,n,f,k],i)=>btn('<span class=icon style="background:'+colors[[1,4,0,2][i]]+'">'+ic(k)+'</span><div><small>'+title+'</small><strong>'+n+'</strong></div>',"showMembers('"+f+"')",'stat')).join('')+'</div><section class="panel sp">'+bar('Needs attention',button5('View all',"showMembers('Attention')"))+(members.length?urgency.length?memberTable(urgency.slice(0,6)):empty('All packages are up to date.'):empty('Begin with Add member, then record their first package.'))+'</section><section class="panel pad sp">'+bar('Next classes',button5('New lesson','editLesson()'))+(upcoming().slice(0,4).map(l=>btn('<b>'+fmt(l.date)+'</b> '+esc(l.time)+' · '+esc(l.group)+' · '+esc(l.title),"go(3,'"+l.id+"')",'item')).join('')||empty('No upcoming lessons'))+'</section>'
+ return quick6()+'<section class=welcome><div><small>YUNLIN CHESS ACADEMY &nbsp; / &nbsp; '+(demo5?'PRACTICE':'ADMINISTRATION')+'</small><h1>Class overview</h1><p>'+money(due)+' outstanding · '+eligible().length+' diplomas ready</p><div class="row wrap">'+btn('Take attendance',data.lessons.length?'go(3)':'editLesson()','gold',3)+btn('Add member','editStudent()','outline',10)+btn('Record payment','payment()','outline',7)+'</div></div><img src="logo.webp" alt=""></section><div class=stats>'+[['Members',members.length,'All',1],['Unpaid',count(m=>m.due>0),'Unpaid',7],['1–2 left',count(m=>m.state==='Renew soon'),'Renew soon',9],['Expired',count(m=>m.state==='Expired'),'Expired',4],['Active',count(m=>m.access==='Active'),'Active',1],['Paused',count(m=>m.mode==='Paused'),'Paused',3],['No package',count(m=>m.status==='No package'),'No package',7],['Suspended',count(m=>m.mode==='Suspended'),'Suspended',1]].map(([title,n,f,k],i)=>btn('<span class=icon style="background:'+colors[[1,4,0,2,1,2,0,4][i]]+'">'+ic(k)+'</span><div><small>'+title+'</small><strong>'+n+'</strong></div>',"showMembers('"+f+"')",'stat')).join('')+'</div><section class="panel sp">'+bar('Needs attention',button5('View all',"showMembers('Attention')"))+(members.length?urgency.length?memberTable(urgency.slice(0,6)):empty('All packages are up to date.'):empty('Begin with Add member, then record their first package.'))+'</section><section class="panel pad sp">'+bar('Next classes',button5('New lesson','editLesson()'))+(upcoming().slice(0,4).map(l=>btn('<b>'+fmt(l.date)+'</b> '+esc(l.time)+' · '+esc(l.group)+' · '+esc(l.title),"go(3,'"+l.id+"')",'item')).join('')||empty('No upcoming lessons'))+'</section>'
 }
 function profile(id){
  let s=S(id),m=balance(s)
- modal(esc(s.name),'<small>Member '+esc(s.id)+'</small><p>'+esc(s.group)+' · '+esc(s.family||'')+' · '+esc(s.email||'No contact email')+'</p><div class="row wrap">'+badges(m)+stamp(m.access)+'<b>'+m.left+' classes left</b></div><p>'+m.credits+' credits − '+m.used+' used · '+money(m.paid)+' paid · '+money(m.due)+' balance due</p><div class="row wrap">'+memberAction(s,'payment',m.due>0?'Collect payment':'Renew package','gold')+memberAction(s,'editStudent','Edit member')+memberAction(s,'accessForm','Family access')+memberAction(s,'adjust','Adjust credits')+memberAction(s,'remind','Reminder')+btn('Passport',"dlg.close();go(4,'"+id+"')",'outline')+'</div><h3>Payments</h3>'+transactions(id)+'<h3>Credit corrections</h3>'+data.adjustments.filter(a=>a.sid===id).map(a=>'<p>'+esc(a.date)+' · '+a.delta+' · '+esc(a.why)+'</p>').join('')+'<h3>Attendance</h3>'+sorted().reverse().filter(l=>rec(s,l)).map(l=>'<p>'+esc(l.date)+' · '+esc(l.title)+' · '+esc(oldStatus(rec(s,l)))+'</p>').join(''))
+ modal(esc(s.name),'<small>Member '+esc(s.id)+'</small><p>'+esc(s.group)+' · '+esc(s.family||'')+' · '+esc(s.email||'No contact email')+'</p><div class="row wrap">'+badges(m)+stamp(m.access)+'<b>'+m.left+' classes left</b></div><p>'+m.credits+' credits − '+m.used+' used · '+money(m.paid)+' paid · '+money(m.due)+' balance due</p><div class="row wrap">'+memberAction(s,'payment',m.due>0?'Collect payment':'Renew package','gold')+memberAction(s,'membership13','Membership','gold')+memberAction(s,'editStudent','Edit member')+memberAction(s,'accessForm','Family access')+memberAction(s,'adjust','Adjust credits')+memberAction(s,'remind','Reminder')+'<a href="desk.html">Agreements &amp; security</a> <a href="family.html">Sessions &amp; LINE</a>'+btn('Passport',"dlg.close();go(4,'"+id+"')",'outline')+'</div><h3>Payments</h3>'+transactions(id)+'<h3>Credit corrections</h3>'+data.adjustments.filter(a=>a.sid===id).map(a=>'<p>'+esc(a.date)+' · '+a.delta+' · '+esc(a.why)+'</p>').join('')+'<h3>Attendance</h3>'+sorted().reverse().filter(l=>rec(s,l)).map(l=>'<p>'+esc(l.date)+' · '+esc(l.title)+' · '+esc(oldStatus(rec(s,l)))+'</p>').join(''))
 }
 function adjust(id){
  modal('Adjust credits',input('Signed change, e.g. 1 or −1','delta','','number')+input('Reason','why'),(f,d)=>{
@@ -220,9 +259,9 @@ async function connect12(){
 }
 function accessForm(id){
  const s=S(id)
- modal('Family access · '+esc(s.name),'<p>Only link a confirmed account after checking the guardian’s identity. A linked adult can view progress, feedback, receipts and diplomas. Clear the address to unlink.</p>'+input('Verified guardian login email','guardian',s.guardian,'email',false)+choose('Family portal access','mode',list5(['Automatic','Limited','Grant','Suspended']),s.mode)+input('Grant through (required for Grant)','grant',s.grant,'date',false)+input('Membership valid through (optional)','until',s.until,'date',false)+'<small>Automatic requires paid-up credits and a valid date. Limited keeps history only. Grant unlocks homework through the date. Suspended hides this child. Website login and inbox stay available.</small>',(f,d)=>{
+ modal('Family access · '+esc(s.name),'<p>Only link a confirmed account after checking the guardian’s identity. A linked adult can view progress, feedback, receipts and diplomas. Clear the address to unlink.</p>'+input('Verified guardian login email','guardian',s.guardian,'email',false)+choose('Family portal access','mode',list5(['Automatic','Limited','Grant','Suspended','Paused','Calendar','Lifetime','Complimentary']),s.mode)+input('Grant through (required for Grant)','grant',s.grant,'date',false)+input('Membership valid through (optional)','until',s.until,'date',false)+'<small>Automatic requires paid-up credits and a valid date. Limited keeps history only. Grant unlocks homework through the date. Suspended hides this child. Website login and inbox stay available.</small>',(f,d)=>{
  f.guardian=f.guardian.trim().toLowerCase()
- if(f.mode==='Grant'&&(!f.grant||f.grant<today))return alert('Choose today or later.')
+ if(f.mode==='Calendar'&&!f.until)return alert('Calendar requires an end date');if(f.mode==='Grant'&&(!f.grant||f.grant<today))return alert('Choose today or later.')
  if(f.guardian&&f.guardian!==s.guardian&&!confirm('Allow '+f.guardian+' to view '+s.name+'? Check this relationship before continuing.'))return
  Object.assign(d.students.find(x=>x.id===id),f);save(d,'Access updated')
  })
@@ -246,7 +285,7 @@ function payment(id){
  if(!data.students.length)return editStudent()
  let owing=id&&balance(S(id)).due>0
  const a=plans5()
- modal('Record payment',choose('Member','sid',picks(),id)+choose('Action','plan',[[-1,'Collect outstanding amount · no credits'],...a.map((p,i)=>[i,p.name+' · '+p.count+' classes'])],owing?-1:0).replace('<select','<select onchange="setPlan(this)"')+input('Description','label',owing?'Payment only':'Standard')+'<div class=row>'+input('Classes added','count',owing?0:data.count,'number')+input('Price NT$','total',owing?0:data.fee,'number')+'</div>'+input('Received today NT$ · enter 0 if unpaid','fee',owing?balance(S(id)).due:data.fee,'number')+choose('Method','method',list5(['Cash','Transfer','LINE Pay','Other']))+input('Date','date',today,'date')+input('New valid-through date · blank keeps existing date','until','','date',false)+'<small>Price is what the family owes. Received is money collected. Early renewal keeps unused classes.</small>',(f,d)=>{
+ modal('Record payment',choose('Member','sid',picks(),id)+choose('Action','plan',[[-1,'Collect outstanding amount · no credits'],...a.map((p,i)=>[i,p.name+' · '+p.count+' classes'])],owing?-1:0).replace('<select','<select onchange="setPlan(this)"')+input('Description','label',owing?'Payment only':'Standard')+'<div class=row>'+input('Classes added','count',owing?0:data.count,'number')+input('Price NT$','total',owing?0:data.fee,'number')+'</div>'+input('Received today NT$ · enter 0 if unpaid','fee',owing?balance(S(id)).due:data.fee,'number')+choose('Method','method',list5(['Cash','Transfer','LINE Pay','Scholarship','Sibling discount','Other']))+input('Date','date',today,'date')+input('New valid-through date · blank keeps existing date','until','','date',false)+'<small>Price is what the family owes. Received is money collected. Early renewal keeps unused classes.</small>',(f,d)=>{
  let s=d.students.find(s=>s.id===f.sid),m=balance(s)
  for(let k of ['fee','count','total']){f[k]=Number(f[k]);if(!Number.isSafeInteger(f[k])||f[k]<0||f[k]>9999999)return alert('Enter positive whole amounts or zero.')}
  if(f.date>today||f.count>500||!f.count&&(!f.fee||f.total)||f.plan==='-1'&&f.count)return alert('Check date, amount and class count. Collection adds zero credits and zero new price.')
@@ -258,7 +297,22 @@ function payment(id){
  },'Review & save')
 }
 function transactions(id){
- return data.payments.map((p,i)=>id&&p.sid!==id?'':'<div class="item wrap"><div class=grow><b>'+esc(S(p.sid)?.name)+' · '+money(p.fee)+'</b><small>'+esc(p.date)+' · '+esc(p.label)+' · '+p.count+' classes · '+esc(p.method)+' · price '+money(p.total)+'</small></div>'+(p.voided?stamp('Void · '+p.voided,'red'):button5('Receipt','receipt('+i+')')+btn('Void','voidPayment('+i+')','link'))+'</div>').join('')||empty('No payments yet.')
+ return data.payments.map((p,i)=>id&&p.sid!==id?'':'<div class="item wrap"><div class=grow><b>'+esc(S(p.sid)?.name)+' · '+money(p.fee)+'</b><small>'+esc(p.date)+' · '+esc(p.label)+' · '+p.count+' classes · '+esc(p.method)+' · price '+money(p.total)+'</small></div>'+(p.voided?stamp('Void · '+p.voided,'red'):button5('Receipt','receipt('+i+')')+btn('Void','voidPayment('+i+')','link')+(p.fee>0?btn('Refund','refund13('+i+')','outline'):''))+'</div>').join('')||empty('No payments yet.')
+}
+function refund13(i){
+ const p=data.payments[i]
+ if(!p||p.voided||p.fee<=0)return
+ modal('Record money already returned','<p>Records an external refund only. The balance becomes due again unless you also reduce the package price. The original receipt stays in history. Review access after saving.</p>'+input('Refund NT$','amount',p.fee,'number')+input('Reduce price by NT$','discount',0,'number')+input('Credits to remove','remove',0,'number')+input('Reason','why'),(f,d)=>{
+ const [n,r,k]=[f.amount,f.discount,f.remove].map(Number)
+ if(![n,r,k].every(Number.isSafeInteger)||n<1||n>p.fee||r<0||r>Math.min(n,Number(p.total))||k<0||k>p.count||!f.why.trim())return alert('Check refund, price and credits.')
+ const old=d.payments[i]
+ const corrected={...old,id:uid(),label:'Net receipt · '+p.id,fee:p.fee-n,total:p.total-r,count:p.count-k,refund13:{amount:n,date:today,reason:f.why,original:p.id}}
+ old.voided=today+' · Refund NT$ '+n+' · '+f.why
+ d.payments.unshift(corrected)
+ const m=balance(d.students.find(x=>x.id===p.sid),d)
+ if(!confirm('Record NT$ '+n+' refund? New balance NT$ '+m.due+' · '+m.left+' credits · '+m.access))return
+ save(d,'Refund recorded · '+p.id)
+ },'Review refund')
 }
 function voidPayment(i){
  modal('Void this entry',input('Reason','why')+'<p>This reverses both money and credits for the entry. Check any membership end date separately.</p>',(f,d)=>{
@@ -292,7 +346,13 @@ function reports(){
  let r=accounting(),inc=r.reduce((s,x)=>s+Math.max(0,x[3]),0),cost=r.reduce((s,x)=>s-Math.min(0,x[3]),0)
  return '<section class="panel pad">'+bar('Cash report',btn('Record expense','expense()','gold'))+'<div class="row wrap"><input type=month aria-label="Month" style="max-width:210px" value="'+esc(month5)+'" onchange="month5=this.value;draw()">'+button5('Export CSV',"downloadCSV([['Date','Name','Method','Amount'],...accounting()],month5)")+'</div><h3 class=sp>Received '+money(inc)+' · Expenses '+money(cost)+' · Net '+money(inc-cost)+'</h3>'+table(['Date','Name','Type','NT$'],r.map(row=>'<tr>'+row.map(t=>'<td>'+esc(t)+'</td>').join('')+'</tr>'))+'</section><section class="panel pad sp"><h2>Recent saves</h2>'+history5.map(x=>'<p>'+esc(new Date(x.at).toLocaleString())+' · '+esc(x.actor)+' · '+esc(x.action)+'</p>').join('')+'</section>'
 }
-function settings5(){return settings()+'<div class="panel pad sp">'+bar('Packages',button5('Add package','planForm()'))+plans5().map(p=>'<p>'+esc(p.name)+' · '+p.count+' classes · '+money(p.price)+'</p>').join('')+'<h3 class=sp>New absences use a credit · '+esc(data.chargeAbsent)+'</h3>'+button5('Change absence rule','rule5()')+'<p class=muted>Previous attendance stays unchanged. Select Excused or Cancelled for no deduction.</p></div>'}
+function defaults13(){
+ modal('Default learning permissions','<p>Changes apply to students who inherit these settings. Consent and Studio restrictions still apply.</p>'+Object.entries(controls13).map(([k,n])=>choose(n,k,list5(['Allow','Block']),data.defaults13?.[k]||'Allow')).join(''),(f,d)=>{
+ if(!confirm('Apply defaults across the Academy?'))return
+ d.defaults13=f;save(d,'Learning defaults updated')
+ })
+}
+function settings5(){return settings()+btn('Learning defaults','defaults13()','gold')+'<div class="panel pad sp">'+bar('Packages',button5('Add package','planForm()'))+plans5().map(p=>'<p>'+esc(p.name)+' · '+p.count+' classes · '+money(p.price)+'</p>').join('')+'<h3 class=sp>New absences use a credit · '+esc(data.chargeAbsent)+'</h3>'+button5('Change absence rule','rule5()')+'<p class=muted>Previous attendance stays unchanged. Select Excused or Cancelled for no deduction.</p></div>'}
 function rule5(){modal('Attendance policy',choose('Charge new absences?','chargeAbsent',list5(['Yes','No']),data.chargeAbsent),(f,d)=>save({...d,...f},'Policy updated'))}
 function setStatus(r,x){
  r.status=x==='Absent'?(data.chargeAbsent==='Yes'?'Absent · charged':'Absent · free'):x
