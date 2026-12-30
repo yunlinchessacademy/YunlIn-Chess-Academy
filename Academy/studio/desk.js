@@ -117,10 +117,16 @@ async function handle(token,q){
  const s=await db(token,'get')
  children=s.children.filter(c=>c.uid===id).map(c=>({name:c.name,summary:c.summary,until:c.until13,start:c.start13,studio:c.rules13?.studio!=='Block',active:c.active,mode:c.mode,linked:c.meta?.guardian===id&&!!c.meta.lineId}))
  }
- return {app,email:x.email,children,form:current(d),signed:receipt(d,app)}
+ const form={...current(d)}
+ if(!app){const office=require('./office'),c=office.config(d)
+ form.mode=office.gate(d,x.email)==='Closed'?'Closed':await office.effective(d)
+ form.open=!['Waiting','Closed'].includes(form.mode)
+ form.noticeEn=c.en;form.noticeZh=c.zh}
+ return {app,email:x.email,children,form,signed:receipt(d,app)}
  }
  if(q.op==='apply'){
  require12(!admin&&(!a||a.email!==x.email||a.state==='more'),'Already submitted. Refresh your dashboard.')
+ if(a?.state!=='more')await require('./office').registration(d,x.email,q.profile?.children?.length||1)
  const next=application(d,q.profile,clean,(a?.revision||0)+1,a?.state==='more')
  if(a?.receipt){d.receipts??={};(d.receipts[id]??=[]).push(a.receipt)}
  d.apps[id]={...next,email:x.email,verifiedAt:now}
@@ -135,6 +141,7 @@ async function handle(token,q){
  await save();return {ok:true}
  }
  require12(admin,'Administrator only')
+ if(['office14','settings14','update14','toggle14'].includes(q.op))return require('./office').admin(token,x,q)
  if(q.op==='revoke13'){
   require12(q.rev===x.rev&&Object.hasOwn(d.apps,q.id)&&!x.staff.some(f=>f.uid===q.id)&&x.accounts.some(z=>z.id===q.id&&z.email===d.apps[q.id].email))
   const s=await db(token,'get')
@@ -171,7 +178,7 @@ async function handle(token,q){
   return {ok:true}
  }
  if(q.op==='publish'){
- publish(d,q);log(x,'Registration rules published · '+d.form.version);await save();return {ok:true}
+ publish(d,q);if(d.office14){if(!d.form.open)d.office14.mode='Closed';else if(d.office14.mode==='Closed')d.office14.mode='Open'};log(x,'Registration rules published · '+d.form.version);await save();return {ok:true}
  }
  if(q.op==='aiPermit'){
  const b=d.apps[q.id]

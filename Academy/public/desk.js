@@ -46,7 +46,7 @@ async function publicForm(){
  if(!r.ok)throw Error(body.error)
  state={form:body.form,register:true,key:body.key}
  tabs.innerHTML=link(t('Already registered? Sign in','已有帳號？登入'),'/#signin')
- if(!body.form.open){page.innerHTML='<section>'+t('Registration is paused. Contact the coach.','暫停報名，請聯繫教練。')+'</section>';return}
+ if(!body.form.open){page.innerHTML='<section>'+e(t(body.form.noticeEn,body.form.noticeZh))+' '+(body.form.mode==='Waiting'?link(t('Join waiting list','登記候補'),'/contact.html#waiting'):link(t('Contact','聯絡我們'),'/contact.html'))+'</section>';return}
  enrol({})
  if(body.key){
  const el=document.createElement('script');el.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
@@ -101,6 +101,7 @@ function member(){
  const a=state.app,p=a?.profile||{}
  tabs.innerHTML=link(t('Academy home','學院首頁'),'/')+btn(t('Refresh status','重新整理'),'reload')
  let html='<section class="hero"><small>'+t('EMAIL VERIFIED','電子郵件已驗證')+' · '+e(state.email)+'</small><h1>'+(a?t(...labels[a.state]):t('Complete your family application','填寫家庭申請表'))+'</h1>'+e(a?.note||'')+'</section>'
+ if(!a&&state.form?.open===false){page.innerHTML='<section>'+e(t(state.form.noticeEn,state.form.noticeZh))+' '+(state.form.mode==='Waiting'?link(t('Join waiting list','登記候補'),'/contact.html#waiting'):link(t('Contact','聯絡我們'),'/contact.html'))+'</section>';return}
  if(!a||a.state==='more')return enrol(p)
  html+=proof(state.signed,p)
  if(a.state==='approved'){
@@ -117,7 +118,7 @@ function member(){
  html+='<section><span class="tag">'+(c.active?t('Active','有效'):c.mode==='Paused'?t('Paused','已暫停'):c.mode==='Limited'?t('Limited access','有限權限'):m.due>0?t('Payment pending','待付款'):m.left<=0?t('Renewal needed','請續課'):t('Check expiry with coach','請教練確認期限'))+'</span><h2>'+e(c.name)+'</h2><div class="grid"><article>'+t('Classes remaining','剩餘堂數')+'<h2>'+e(m.left)+'</h2></article><article>'+t('Balance due','待付金額')+'<h2>NT$ '+e(m.due)+'</h2></article><article>LINE<h2>'+(c.linked?t('Linked','已連結'):t('Link in Family','請至家庭專區連結'))+'</h2></article></div></section>'
  }
  html+='<div class="row">'+link(t('Family, LINE & reports','家庭、LINE 與報告'),'/family.html')+link(t('My account & history','帳戶及紀錄'),'/#account12')
- if(state.children.some(c=>c.active&&c.studio!==false))html+=link(t('Play chess','下棋'),'/chess.html')+link(t('Lessons & homework','課程與作業'),'/classroom.html#lessons')
+ if(state.children.some(c=>c.active&&c.studio!==false))html+=link(t('Play chess','下棋'),'/chess.html')+link(t('Lessons','課程'),'/classroom.html#lessons')+link(t('Exercises','練習'),'/classroom.html#exercises')+link(t('Homework','作業'),'/classroom.html#homework')+link(t('Progress','進度'),'/classroom.html#progress')
  html+='</div>'
  if(location.hash==='#access')html+='<section>'+t('If your account is active, ask your coach about the release date or restrictions for this activity.','若帳戶有效，請詢問教練活動開放時間及權限。')+'</section>'
  }else html+='<section>'+t('You are signed in. Your coach can review your registration. Check back here for updates.','已登入。教練可審核您的申請，請回此頁查看結果。')+'</section>'
@@ -126,7 +127,7 @@ function member(){
 const apps=()=>Object.entries(state.apps).sort((a,b)=>b[1].at.localeCompare(a[1].at))
 function admin(){
  const pending=apps().filter(([,a])=>a.state==='pending').length
- tabs.innerHTML=link('← Manage academy','/coach.html')+['Applications','Rules','Messages','History','Settings'].map(k=>btn(k+(k==='Applications'?' · '+pending:''),'tab:'+k,k===tab?'on':'')).join('')+link('Family access','/coach.html#14')+link('Reminders','/family.html')
+ tabs.innerHTML=link('← Manage academy','/coach.html')+['Applications','Rules','Messages','History','Settings'].map(k=>btn(k+(k==='Applications'?' · '+pending:''),'tab:'+k,k===tab?'on':'')).join('')+link('Family access','/coach.html#14')+link('Reminders','/family.html#options')+link('Registration & forms','/coach.html#22')
  if(tab==='Applications'){
  page.innerHTML='<h1>Users &amp; registrations</h1><section class="row">'+btn('Review · '+pending,'filter13:pending')+btn('Unverified · '+state.waiting.filter(w=>!w.confirmed).length,'filter13:unverified')+btn('Incomplete · '+state.waiting.filter(w=>w.confirmed).length,'filter13:incomplete')+btn('Failed messages · '+state.queue.filter(j=>j.state==='failed').length,'tab:History')+link('Manage memberships','/coach.html#1')+link('Authenticator','/#security6')+'</section><div class="grid">'+field('Find a family','filter','',false,'search')+sel('Status','status',[['','All'],...Object.keys(labels).map(k=>[k,labels[k][0]]),['new','New · last 7 days'],['unverified','Awaiting email'],['incomplete','Verified · incomplete'],['unlinked','Unlinked'],['active','Active'],['payment','Balance due'],['soon','Expiring · 1–2 classes'],['expired','No credits']])+'</div><div id="waiting"></div><div id="rows"></div>'
  $('filter').oninput=$('status').onchange=rows;rows()

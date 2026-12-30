@@ -180,6 +180,65 @@ do $guard$ begin
  create trigger protect_admin13 before delete or update on yca.staff for each row execute function yca.protect_admin13();
  end if;
 end $guard$;
+create table if not exists yca.enquiries14(
+ id uuid primary key, created timestamptz not null default now(), ip text not null, digest text not null, addr text not null,
+ data jsonb not null, status text not null default 'New', rev int not null default 0,
+ plan jsonb not null default '{}', delivery jsonb not null default '{}', changed_by uuid, updated timestamptz
+);
+create index if not exists enquiry_time14 on yca.enquiries14(created);
+alter table yca.enquiries14 enable row level security;
+revoke all on yca.enquiries14 from public,anon,authenticated;
+create or replace function public.yca_office14(secret_key text,op text,payload jsonb default '{}')
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare result jsonb;
+begin
+ if not exists(select from yca.studio_store where id and bridge=secret_key and length(bridge)=64)
+ or exists(select from yca.v6_policy where locked) or octet_length(payload::text)>40000 then raise exception 'Unavailable';end if;
+ if auth.uid() is null and auth.role()='anon' then
+  if op='config' then
+   select jsonb_build_object('rev',d.rev,'data',jsonb_build_object(
+    'office14',d.body->'office14','form',jsonb_build_object('open',coalesce(d.body#>'{form,open}','true'::jsonb))),
+    'staff',coalesce((select jsonb_agg(jsonb_build_object('uid',f.uid,'email',lower(u.email),'kind',f.kind,'active',true))
+     from yca.staff f join auth.users u on u.id=f.uid
+     where f.kind='admin' and f.uid::text=d.body#>>'{office14,dest}' and u.deleted_at is null
+      and u.email_confirmed_at is not null and coalesce(u.banned_until,'-infinity'::timestamptz)<=now()),'[]'::jsonb))
+    into strict result from yca.desk12 d where d.id;
+   return result;
+  elsif op='submit' then
+   perform pg_advisory_xact_lock(140014);
+   if not exists(select from yca.desk12 where id and rev=(payload->>'rev')::bigint for share)
+   or coalesce(payload#>>'{data,kind}','') not in ('contact','school','trial','waiting') then raise exception 'Refresh';end if;
+   if exists(select from yca.enquiries14 where created>now()-interval '15 minutes' and digest=payload->>'digest')
+   or (select count(*) from yca.enquiries14 where created>now()-interval '1 hour' and ip=payload->>'ip')>=5
+   or (select count(*) from yca.enquiries14 where created>now()-interval '1 hour' and addr=payload->>'addr')>=3
+   or (select count(*) from yca.enquiries14 where created>now()-interval '1 hour')>=100 then return '{"saved":false}';end if;
+   insert into yca.enquiries14(id,data,ip,digest,addr) values((payload->>'id')::uuid,payload->'data',payload->>'ip',payload->>'digest',payload->>'addr');
+   return '{"saved":true}';
+  elsif op='delivery' then
+   update yca.enquiries14 set delivery=payload->'delivery' where id=(payload->>'id')::uuid and delivery='{}';
+   return jsonb_build_object('saved',found);
+  end if;
+ elsif public.yca_role()='admin' and exists(select from auth.sessions where user_id=auth.uid() and id::text=auth.jwt()->>'session_id') then
+  if op='summary' then
+   select coalesce(jsonb_agg(jsonb_build_object('status',status,'data',jsonb_build_object('kind',data->>'kind'))),'[]') into result from yca.enquiries14 where status='New';
+   return result;
+  elsif op='list' then
+   select coalesce(jsonb_agg(to_jsonb(t) order by t.created desc,t.id),'[]') into result from
+   (select id,created,rev,data,status,plan,delivery from yca.enquiries14
+    where coalesce(payload->>'kind','')='' or data->>'kind'=payload->>'kind'
+    order by created desc,id limit 51 offset coalesce((payload->>'skip')::integer,0)) t;
+   return result;
+  elsif op='edit' and payload->>'status' in ('New','In progress','Waiting','Proposed','Confirmed','Completed','Resolved','Archived') then
+   update yca.enquiries14 set plan=payload->'plan',status=payload->>'status',rev=rev+1,updated=now(),changed_by=auth.uid()
+    where id=(payload->>'id')::uuid and rev=(payload->>'rev')::int;
+   return jsonb_build_object('saved',found);
+  end if;
+ end if;
+ raise exception 'Denied';
+end $$;
+revoke all on function public.yca_office14(text,text,jsonb) from public;
+grant execute on function public.yca_office14(text,text,jsonb) to anon,authenticated;
+notify pgrst,'reload schema';
 select (select count(*) from yca.v5_students) as students,
 (select count(*) from yca.v5_links) as family_links,
 (select count(*) from jsonb_object_keys(body->'apps')) as applications,
@@ -199,7 +258,11 @@ and not yca.v5_active('{"mode":"Automatic","summary":{"left":0,"due":0}}')
 and not yca.v5_active('{"mode":"Automatic","until":"2001-01-01","summary":{"left":8,"due":0}}')
 and not yca.v5_active('{"mode":"Automatic","summary":{"left":8,"due":10}}')
 and yca.v5_active('{"mode":"Automatic","summary":{"left":8,"due":0}}')
-and yca.v5_active('{"mode":"Lifetime"}') as structural_checks
+and yca.v5_active('{"mode":"Lifetime"}') 
+and to_regprocedure('public.yca_office14(text,text,jsonb)') is not null
+and (select relrowsecurity from pg_class where oid='yca.enquiries14'::regclass)
+and not has_table_privilege('authenticated','yca.enquiries14','SELECT')
+and not has_table_privilege('anon','yca.enquiries14','INSERT') as structural_checks
 from yca.desk12;
 
 rollback;

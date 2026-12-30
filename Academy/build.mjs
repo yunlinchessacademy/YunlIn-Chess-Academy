@@ -3,7 +3,7 @@ import './tests/manage.mjs'
 import './tests/check.mjs'
 import {execFileSync} from 'node:child_process'
 execFileSync(process.execPath,['tests/nine.mjs'],{stdio:'inherit',env:{}})
-for(const t of ['member13','eleven','health','desk12','session12','enrol121'])execFileSync(process.execPath,['tests/'+t+'.cjs'],{stdio:'inherit',env:{}})
+for(const t of ['office14','member13','eleven','health','desk12','session12','enrol121'])execFileSync(process.execPath,['tests/'+t+'.cjs'],{stdio:'inherit',env:{}})
 import fs from 'node:fs'
 const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:key}=process.env
 if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url||'')||!/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key||''))throw Error("Check SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in Vercel. Only sb_publishable_ keys are accepted.")
@@ -22,5 +22,5 @@ for(const [file,signature] of Object.entries({'public/play.js':'Ready · 9.0','p
 const packed=fs.readFileSync('api/studio.js','utf8').match(/const packedEngine='([^']+)'/)
 if(!packed||!Buffer.from(packed[1],'base64').equals(fs.readFileSync('studio/engine.gz')))throw Error('Incomplete Stockfish engine')
 const page=fs.readFileSync('dist/chess.html','utf8')
-fs.writeFileSync('dist/chess.html',page.replaceAll('.js"','.js?v=13-20261230"'))
-console.log('YUNLIN ACADEMY 13 · verified server, board and Stockfish bundle')
+fs.writeFileSync('dist/chess.html',page.replaceAll('.js"','.js?v=14-20261230"'))
+console.log('YUNLIN ACADEMY 14 · verified server, board and Stockfish bundle')

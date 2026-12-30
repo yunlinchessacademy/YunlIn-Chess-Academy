@@ -6,7 +6,7 @@ const button=(label,cmd,cls='')=>'<button class="'+cls+'" data-do="'+e(cmd)+'">'
 const check=(label,k,v)=>'<label><input type="checkbox" id="'+k+'" '+(v?'checked':'')+'> '+e(label)+'</label>'
 const num=(label,k,v,max)=>'<label>'+label+'<input type="number" min="0" max="'+max+'" id="'+k+'" value="'+e(v)+'"></label>'
 const cap=x=>'<div class="grid">'+num('Saved games','games',x.games,200)+num('Studies','studies',x.studies,100)+num('Board storage · KB','kb',x.kb,1800)+num('AI requests / day','daily',x.daily,200)+'</div>'
-let root,child,filter='all',tab='members',working=false
+let root,child,filter='all',tab=typeof location!=='undefined'&&location.hash==='#options'?'options':'members',working=false
 async function call(action,args={}){
  const t=await access()
  if(!t){sessionStorage.setItem('next12',location.pathname);location.replace('/#signin')}

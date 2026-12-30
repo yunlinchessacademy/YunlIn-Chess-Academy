@@ -8,7 +8,8 @@
 @media(min-width:1161px) and (max-width:1300px){td,th{padding:13px 11px}}.hero h1{max-width:59%}@media(max-width:660px){.hero h1{max-width:100%}}.mobile:before{content:"Menu";font-size:12px} body{background:#f5f6f4;color:#212922;font-family:system-ui,sans-serif}aside{background:#172922;color:#fff;padding:18px 12px}aside button,.brand small{color:#eff6ee}aside button{padding:10px 14px;margin:1px 0;font-size:14px;flex-shrink:0}aside button:hover:not(.active){background:#31463e}aside .outline{background:transparent;border-color:#4d665c;margin:5px 0}.brand{margin:0 8px 14px}.brand img{border-radius:50%;width:56px;height:56px}.cap{color:#b0beaf;font-size:10px;margin:13px 14px 5px}.welcome{display:flex;justify-content:space-between;align-items:center;padding:26px 30px;background:#1f4336;color:white;border-radius:20px}.welcome small{color:#ffd665;font-size:11px;font-weight:750;letter-spacing:1.4px}.welcome h1{font-size:clamp(28px,3vw,40px);letter-spacing:-1.5px;margin:4px 0}.welcome p{color:#eff5ed;margin-bottom:16px}.welcome img{width:130px;border-radius:50%;margin:0 15px}.welcome .outline{color:#183328}.tag{padding:5px 9px;border-radius:7px;display:inline-block;font-weight:650;font-size:12px;background:#e9eeef;color:#48555d}.red{background:#fce6e1;color:#a72b17}.green{background:#dbf3e2;color:#176037}.amber,.practice{color:#784706;background:#fff0c4}.practice{padding:10px;border-radius:10px;margin-bottom:14px;text-align:center;font-weight:600}.big{font-size:20px;margin-right:6px}.plain{background:none}.membertable button:not(.plain){padding:8px 10px}.filters{display:grid;grid-template-columns:2fr 1fr auto;gap:12px;padding-top:0}.membertable td{padding:13px}.panel .bar{gap:10px}dialog{max-height:92dvh;overflow:auto}dialog .row{flex-wrap:wrap}dialog .row label{flex:1;min-width:135px}.body .pad p{overflow-wrap:anywhere}td .gold{padding:8px}.panel h2{font-weight:670}
 @media(max-width:730px){.welcome img{display:none}.welcome{padding:22px}.filters{grid-template-columns:1fr auto}.filters input{grid-column:1/-1}.membertable,.membertable tbody,.membertable td{display:block;white-space:normal}.membertable thead{display:none}.membertable tr{display:grid;grid-template-columns:1fr 1fr;padding:12px;border-top:1px solid #ddd}.membertable td{padding:4px;border:0}.membertable td:first-child,.membertable td:last-child{grid-column:1/-1}.stat{flex-wrap:wrap}.stat .icon{display:none}}
 @media print{body:has(#printable) main{display:none!important}dialog:has(#printable){display:block!important;position:static;border:0;box-shadow:none;width:100%}dialog:has(#printable) button,dialog:has(#printable)>.row{display:none!important}dialog::backdrop{background:white}.practice{display:none}}
-.strip6{margin-bottom:16px}.body details{padding:12px;border-bottom:1px solid #ddd}.body summary{cursor:pointer}aside button{flex-shrink:0}</style>
+.strip6{margin-bottom:16px}.body details{padding:12px;border-bottom:1px solid #ddd}.body summary{cursor:pointer}aside button{flex-shrink:0}summary{cursor:pointer}.g14 summary{padding:14px;font-weight:bold}.g14[open] summary{color:#ffda74}.g14 a,.g14 button{display:block;padding:10px 12px 10px 24px;color:white;text-decoration:none;width:100%;text-align:left;font-size:14px;background:transparent}.g14 a:hover,.g14 button:hover{background:#ffffff22}.g14 button.active{color:#19372e;background:#ffda74}.o14{margin-bottom:18px;overflow-wrap:anywhere}.o14 h2{margin:14px 0}.o14 a{color:#165441;font-weight:bold}.o14 details{padding:15px 0;border-bottom:1px solid #dae4de;margin-bottom:12px}.o14 summary{font-weight:bold}.o14 label{display:block;margin:12px 0}.o14 input,.o14 select,.o14 textarea{display:block;width:100%;margin:6px 0}.o14 input[type=checkbox]{display:inline;width:auto;margin-left:10px}.cols14{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}.o14 dt{font-weight:bold;text-transform:capitalize}.o14 dd{white-space:pre-wrap;margin:0 0 9px}.o14 fieldset{min-width:0;margin:16px 0}
+</style>
 <form id="logout" method="post" action="/logout"></form><aside></aside><main><header></header><div class=body>Opening academy…</div></main><dialog></dialog><div id=toast role=status></div>
 <script src="config.js"></script><script src="auth.js"></script><script>
 const $=s=>document.querySelector(s),dlg=$('dialog'),paths=[
@@ -38,7 +39,7 @@ try{
  if(demo5){data=playground();v=0;desk6={version:6,requests:[{id:1,kind:'Trial',email:'family@example.org',details:'Could we attend the Tuesday trial?',state:'New',stamp:today}],views:[{slug:'home',signed:true,views:4,day:today},{slug:'trial',signed:false,views:8,day:today}]};draw();return}
  if(!getSession()||await rpc('role')!=='admin')throw Error('Administrator sign-in required.')
  let a=await rpc('manage')
- v=a.version;data=a.data?prepare(a.data):fresh();history5=a.log||[];if(a.schema!==6)throw Error('Install the V6 migration first.');if(typeof location!=='undefined'&&/^#(1|3|5|7|14|15)$/.test(location.hash||''))go(Number(location.hash.slice(1)));else draw();sync6()
+ v=a.version;data=a.data?prepare(a.data):fresh();history5=a.log||[];if(a.schema!==6)throw Error('Install the V6 migration first.');if(typeof location!=='undefined'&&/^#(1|3|5|7|14|15|20|21|22)$/.test(location.hash||''))go(Number(location.hash.slice(1)));else draw();sync6()
  if(location.hash==='#connect12')await connect12()
 }catch(e){$('.body').innerHTML='<div class="panel pad"><h2>Could not open management</h2><p>'+esc(e.message)+'</p><p>Check your administrator login and the V6 SQL upgrade.</p><a href="/">Return to website</a></div>'}
 }
@@ -53,7 +54,77 @@ page=n;if(n===4)student=id||data.students[0]?.id;if(n===3)lesson=id||upcoming()[
 names[1]='Members';names[3]='Attendance & marks';names[7]='Payments';names[14]='Family access';names[15]='Reports & expenses'
 names[16]='Requests & orders';names[17]='Website visits';names[18]='Security & history';names[19]='Lesson release'
 let desk6={},simple6=false,days6=7
-function quick6(){return '<div class="row wrap strip6"><a href="desk.html" class=gold>Users &amp; registrations</a>'+btn(simple6?'Show all tools':'Simple menu','simple6=!simple6;draw()','outline')+btn('Find member','showMembers();document.querySelector(".body input")?.focus()','outline')+btn('Review lessons','go(19)','outline')+btn('New requests · '+(desk6.requests||[]).filter(x=>x.state==='New').length,'go(16)','outline')+'</div>'}
+names[20]='Enquiries';names[21]='School visits';names[22]='Registration & forms'
+function sidebar14(){
+ const groups=[['Members',[1,['Applications & rules','desk.html'],14,['Renewals & limits','family.html#options'],4,5]],['Finance',[7,15]],['Teaching',[3,9,['Teaching centre','classroom.html#teacher'],['Chess Studio','chess.html'],2,19,13]],['Communication',[20,21,6,16]],['Website',[22,['Edit site & shop','/#edit-site'],['Public forms','contact.html'],17]],['Settings',[8,18,['System health','classroom.html#health']]]]
+ return '<div class=brand><img src="logo.webp" width=52 height=52 alt=""><div>Yunlin<small>Chess Academy</small></div></div>'+btn('Dashboard','go(0)',page===0?'active':'',0)+groups.map(([title,items])=>'<details class=g14 '+(items.includes(page)?'open':'')+'><summary>'+title+'</summary>'+items.map(n=>Array.isArray(n)?demo5?'':'<a onclick="return !ledgerDirty||confirm(&quot;Leave without saving attendance?&quot;)" href="'+n[1]+'">'+n[0]+'</a>':btn(names[n],'go('+n+')',page===n?'active':'')).join('')+'</details>').join('')+'<div class=grow></div>'+ (demo5?btn('Reset practice','location.reload()','outline'):btn('Sign out','signout()','outline'))
+}
+function shell14(){return '<section id="office14" class="panel pad o14">Loading…</section>'}
+function quick6(){return '<div class="row wrap strip6">'+(demo5?'':'<a href="desk.html" class=gold>Users &amp; registrations</a>')+btn('Find member','showMembers()','outline')+btn('Review lessons','go(19)','outline')+btn('Requests · '+(desk6.requests||[]).filter(x=>x.state==='New').length,'go(16)','outline')+'</div>'+(demo5?'':shell14())}
+async function call14(op,args={}){
+ const r=await fetch('/api/desk',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await access()},body:JSON.stringify({op,...args})})
+ const v=await r.json();if(!r.ok)throw Error(v.error||'Refresh and try again.');return v
+}
+const labels14=['New','In progress','Waiting','Proposed','Confirmed','Completed','Resolved','Archived']
+function input14(k,label,v='',type='text',n=300){
+ return '<label>'+esc(label)+(type==='textarea'?'<textarea rows=3 maxlength="'+n+'" name="'+k+'">'+esc(v)+'</textarea>':'<input name="'+k+'" type="'+type+'" '+(type==='checkbox'?(v?'checked':''):'maxlength="'+n+'" value="'+esc(v)+'"')+'>')+'</label>'
+}
+function controls14(x){
+ const c=x.c,i=input14
+ return '<form><h2>Registration</h2><p>Currently '+esc(x.mode)+' · Existing members can always sign in.</p><div class=cols14><label>Accept applications<select name=mode>'+opt(['Open','Closed','Waiting','Scheduled','Invite'].map(k=>[k,k==='Invite'?'Invitation only':k==='Waiting'?'Waiting list only':k]),c.mode)+'</select></label>'+i('start','First day · Taiwan',c.start,'date')+i('end','Last day · Taiwan',c.end,'date')+'</div><details><summary>Capacity, invitation list and closed message</summary><p>Limit is checked against active students at application time. Pending applications do not reserve seats.</p>'+i('cap','Maximum active students · 0 for unlimited',c.cap,'number')+i('group','Count this group only · blank for all',c.group)+i('invites','Invited emails · one per line',c.invites,'textarea',4000)+i('en','Paused message',c.en,'textarea')+i('zh','暫停報名訊息',c.zh,'textarea')+'</details><h2>Public forms</h2><div class=cols14>'+[['contact','Contact'],['school','School visits'],['trial','Class enquiries']].map(([k,l])=>i(k,l,c[k],'checkbox')).join('')+'</div><h2>Notify me</h2><label>Send enquiries to<select name=dest>'+opt([['','Inbox only'],...x.admins.map(a=>[a.uid,a.email])],c.dest)+'</select></label><p>'+ (x.ready?'Email configured · test delivery before launch':'Select your administrator email. Production requires DESK_SEND=YES, a verified sender and Resend.')+'</p>'+i('line','Also alert admin on LINE',c.line,'checkbox')+i('ack','Email a receipt to the visitor · requires Turnstile',c.ack,'checkbox')+'<p>Turnstile '+(x.protected?'configured':'off')+'</p><details><summary>Edit school programmes</summary>'+c.programmes.map((p,j)=>'<fieldset><legend>'+esc(p.en)+'</legend>'+i('on'+j,'Visible',p.on,'checkbox')+i('en'+j,'Title',p.en)+i('zh'+j,'活動名稱',p.zh)+i('time'+j,'Duration',p.time)+i('body'+j,'Description',p.body,'textarea',400)+i('cn'+j,'活動說明',p.cn,'textarea',400)+'</fieldset>').join('')+'</details><button class=gold>Save settings</button> <a href="/contact.html#school">Preview school page</a></form>'
+}
+function row14(r,j){
+ const a=r.data,p=r.plan,i=input14
+ return '<details data-status="'+esc(r.status)+'"><summary>'+esc([r.status,a.school||a.name,a.kind,r.created.slice(0,10),p.date||'',r.id.slice(0,8)].join(' · '))+'</summary><p>'+esc(Object.entries(r.delivery).map(([k,v])=>k+' '+v).join(' / ')||'Delivery unconfirmed')+'</p><dl>'+Object.entries(a).filter(([k,v])=>v&&k!=='consent').map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl><a href="mailto:'+esc(encodeURIComponent(a.email).replace('%40','@'))+'">Reply in email app ↗</a><form data-j="'+j+'"><div class=cols14><label>Status<select name=status>'+opt(labels14.map(k=>[k,k]),r.status)+'</select></label>'+i('follow','Follow up',p.follow,'date')+(a.kind==='school'?i('date','Visit date',p.date,'date')+i('price','Fee · NT$',p.price,'text',70):'')+'</div>'+i('notes','Private notes',p.notes,'textarea',2500)+(a.kind==='school'?i('offer','Proposal for school',p.offer,'textarea',2000)+i('feedback','Feedback',p.feedback,'textarea',1000)+'<button type=button class=outline data-print="'+j+'">Print proposal</button> ':'')+'<button class=gold>Save enquiry</button></form></details>'
+}
+async function open14(skip=0){
+ const root=$('#office14');if(!root||typeof access!=='function')return
+ try{
+ const x=await call14('office14',{view:page===0?'summary':page===22?'controls':page===21?'schools':'list',skip})
+ if(root!==$('#office14'))return
+ const c=x.c,schools=x.rows.filter(r=>r.data.kind==='school'),count=a=>a.filter(r=>r.status==='New').length
+ const closed=c.mode==='Closed'||(c.mode!=='Scheduled'&&x.mode==='Closed')
+ if(page===0){
+ root.innerHTML='<div class="row wrap"><strong>Registration · '+esc(x.mode)+'</strong><button class=outline id=toggle14>'+(closed?'Reopen':'Pause')+'</button>'+btn('Manage forms','go(22)','outline')+'<a href="desk.html">Pending · '+x.pending+'</a>'+btn('Inbox · '+count(x.rows),'go(20)','outline')+btn('Schools · '+count(schools),'go(21)','outline')+'</div>'
+ $('#toggle14').onclick=async()=>{if(!confirm(closed?'Restore the previous registration mode?':'Pause new registration? Existing accounts keep sign-in access.'))return
+ try{await call14('toggle14',{key:'open',value:closed,rev:x.rev});await open14()}catch(e){alert(e.message)}}
+ return
+ }
+ if(page===22)root.innerHTML=controls14(x)
+ else{
+ const rows=page===21?schools:x.rows
+ root.innerHTML='<h2>'+names[page]+' · '+rows.length+'</h2><p>Saving a status does not send a message. Reply from your email app.</p><div class=cols14><input id=find14 placeholder="Search this page" aria-label="Search enquiries"><select id=status14 aria-label="Filter status">'+opt(['All',...labels14].map(k=>[k,k]),'All')+'</select></div>'+(page===21?'<h3>Upcoming visits on this page</h3>'+schools.filter(r=>r.plan.date>=today&&r.status==='Confirmed').sort((a,b)=>a.plan.date.localeCompare(b.plan.date)).map(r=>'<p>'+esc(r.plan.date+' · '+r.data.school)+'</p>').join(''):'')+'<div id=rows14>'+ (rows.map(r=>row14(r,x.rows.indexOf(r))).join('')||'<p>No enquiries yet.</p>')+'</div>'
+ root.insertAdjacentHTML('beforeend','<div class="row wrap">'+(skip?'<button class=outline id=prev14>Newer</button>':'')+(x.more?'<button class=outline id=next14>Older</button>':'')+'</div>')
+ if(skip)$('#prev14').onclick=()=>open14(skip-50)
+ if(x.more)$('#next14').onclick=()=>open14(skip+50)
+ $('#find14').oninput=$('#status14').onchange=()=>root.querySelectorAll('#rows14 details').forEach(el=>{el.hidden=($('#status14').value!=='All'&&el.dataset.status!==$('#status14').value)||!el.textContent.toLowerCase().includes($('#find14').value.toLowerCase())})
+ root.querySelectorAll('[data-print]').forEach(b=>b.onclick=()=>{
+ const w=window.open('','_blank');if(!w)return alert('Allow popups to print.')
+ const a=x.rows[b.dataset.print].data,f=b.form.elements
+ const pre=w.document.createElement('pre');pre.style='font:18px/1.65 system-ui;white-space:pre-wrap;padding:30px'
+ pre.textContent=['YUNLIN CHESS ACADEMY','School visit proposal',a.school,a.programme,f.date.value,'NT$ '+f.price.value,'',f.offer.value].join('\n');w.document.body.append(pre);w.print()
+ })
+ }
+ root.onsubmit=async ev=>{
+ ev.preventDefault()
+ const form=ev.target,fd=new FormData(form),v=k=>String(fd.get(k)||''),submit=ev.submitter
+ if(submit)submit.disabled=true
+ try{
+ if(page===22){
+ const value=Object.fromEntries(fd)
+ for(const k of ['contact','school','trial','ack','line'])value[k]=fd.has(k)
+ value.programmes=c.programmes.map((p,j)=>({on:fd.has('on'+j),en:v('en'+j),zh:v('zh'+j),body:v('body'+j),cn:v('cn'+j),time:v('time'+j)}))
+ await call14('settings14',{rev:x.rev,value})
+ }else{
+ const r=x.rows[form.dataset.j]
+ await call14('update14',{id:r.id,rev:r.rev,status:v('status'),notes:v('notes'),follow:v('follow'),date:v('date'),price:v('price'),offer:v('offer'),feedback:v('feedback')})
+ }
+ toast('Saved');if(root===$('#office14'))await open14(skip)
+ }catch(err){alert(err.message)}finally{if(submit)submit.disabled=false}
+ }
+ }catch(err){root.textContent=err.message}
+}
+
 function help6(){modal('Help · '+esc(names[page]),'<p>'+esc(({0:'Choose a number to see the matching families. Use Simple menu during class.',1:'Select a student to see credits and receipts. A contact email does not give family access.',2:'Create your lesson, skills and homework. New lessons are private until you share them.',3:'Skip leaves a student unchanged. Present uses a class. Check the absence policy under Settings. Save before leaving.',4:'Mastery counts assessed skills only. A diploma still requires every skill in the chapter.',5:'Review eligibility, issue the chapter award and print it. Choose a print style on the certificate.',6:'Save a draft. Check the linked guardian for each child before sending. Sent shows the last 100 inbox messages.',7:'A package adds credits. Collect outstanding amount adds money only. Use Void to correct errors.',14:'Verify the adult in person first. Link the confirmed account. Suspended hides this child’s record.',16:'The latest 200 requests are listed. Approving a request does not create a member, payment or order fulfilment.',17:'Views count page openings including repeats. They are approximate and exclude private pages.',18:'The export in Settings is only a working copy of management data. Use full database backups too.',19:'Share after checking all marks and feedback. To edit a locked lesson first unlock with a reason.'})[page]||'Review the information before saving. Contact the owner for access changes.')+'</p>')}
 function release6(){
 return '<section class="panel pad"><h2>Family publication</h2><p>Share homework, results and feedback together. Each linked family sees its own marks. Teaching plans stay private. Dates follow Taiwan time.</p>'+sorted().map(l=>'<div class="item wrap"><div class=grow><b>'+esc(l.title)+'</b><small>'+esc(l.group)+' · '+esc(l.date)+' · '+esc(l.release||'Draft')+' '+esc(l.releaseDate||'')+(l.locked==='Yes'?' · Locked':'')+'</small></div>'+btn('Review',"go(3,'"+l.id+"')",'outline')+btn(l.locked==='Yes'?'Unlock':'Share / lock',"share6('"+l.id+"')",'gold')+'</div>').join('')+'</section>'}
@@ -74,9 +145,10 @@ function delivery6(){return '<section class="panel pad sp">'+bar('Sent to websit
 function outbox(i){if(demo5)return alert('Practice draft saved. Delivery is disabled.');let m=data.messages[i];modal(esc(m.subject),'<p class="sp pre">'+esc(m.body)+'</p>'+m.ids.map(S).filter(Boolean).map(s=>'<div class="item wrap"><div class=grow>'+esc(s.name)+'<small>'+esc(s.guardian||'No verified link')+'</small></div>'+(s.guardian&&s.mode!=='Suspended'?btn('Send to inbox',"postMessageToMember("+i+",'"+s.id+"')",'outline'):memberAction(s,'accessForm','Check link'))+'</div>').join(''))}
 
 function draw(){
-$('aside').innerHTML='<div class=brand><img src="logo.webp" width=68 height=68 alt="Academy logo"><div>Yunlin<small>Chess Academy</small></div></div>'+(demo5?'':btn('Users &amp; registrations',"if(!ledgerDirty||confirm('Leave without saving attendance?'))location.href='/desk.html'",'gold'))+(simple6?[0,1,7,3,6,8]:[0,1,7,3,14,15,9,2,19,4,5,6,16,13,17,18,8]).map(n=>(n===0?'<div class=cap>Workspace</div>':n===9?'<div class=cap>Learning</div>':n===6?'<div class=cap>Communication</div>':n===8?'<div class=grow></div>':'')+btn(names[n],'go('+n+')',page===n?'active':'',n===14?1:n===15?4:n>=16?8:n)).join('')+(demo5?btn('Reset practice','location.reload()','outline'):btn('♞ Teaching centre · 12',"location.href='/classroom.html#teacher'",'gold')+btn('Play & Coach',"location.href='/chess.html'",'outline')+btn('Website & shop',"location.href='/#edit-site'",'outline')+btn('Sign out',"signout()",'outline'))
-$('header').innerHTML=btn('','document.querySelector(\'aside\').classList.toggle(\'open\')','mobile',11)+'<strong class=grow>'+names[page]+'</strong>'+(demo5?'':'<a onclick="return !ledgerDirty||confirm(&quot;Leave without saving attendance?&quot;)" href="family.html" style="background:#ffcf47;padding:9px;border-radius:9px;color:#14352b;font-weight:bold">Family & renewals</a> <a href="desk.html" style="color:#13543c">Admissions</a>')+''+button5('Help','help6()')+'<span class="row large">'+ic(9)+'<small>'+fmt(today,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+'</small></span>'+btn('<span class=avatar>'+initials(data.coach)+'</span><div>'+esc(data.coach)+'<small>Head coach</small></div>','go(8)','person')
-$('.body').innerHTML=(demo5?'<div class=practice>Practice only · fictitious data · reload to reset</div>':'')+({0:home,1:roster,2:lessons,3:assess,4:passport,5:diplomas,6:messages,7:payments,8:settings5,9:lessons,13:tournaments,14:accessScreen,15:reports,16:requests6,17:visitors6,18:health6,19:release6})[page]()+ (data.sample?'<div class="sp noprint muted">Sample academy records · '+btn('Remove sample records','clearSample()','link')+'</div>':'')
+$('aside').innerHTML=sidebar14()
+$('header').innerHTML=btn('','document.querySelector(\'aside\').classList.toggle(\'open\')','mobile',11)+'<strong class=grow>'+names[page]+'</strong>'+button5('Help','help6()')+btn('Dashboard','go(0)','outline')
+$('.body').innerHTML=(demo5?'<div class=practice>Practice only · fictitious data · reload to reset</div>':'')+({0:home,1:roster,2:lessons,3:assess,4:passport,5:diplomas,6:messages,7:payments,8:settings5,9:lessons,13:tournaments,14:accessScreen,15:reports,16:requests6,17:visitors6,18:health6,19:release6,20:shell14,21:shell14,22:shell14})[page]()+ (data.sample?'<div class="sp noprint muted">Sample academy records · '+btn('Remove sample records','clearSample()','link')+'</div>':'')
+if(!demo5&&[0,20,21,22].includes(page))open14()
 if(page===3&&L(lesson)?.locked==='Yes'&&document.querySelectorAll)document.querySelectorAll('.body table input,.body table button,.body table select,.body button').forEach(x=>x.disabled=true)
 }
 function clearSample(){if(!demo5&&data.payments?.some(p=>/^s[0-9]$/.test(p.sid)))return alert('Preserve existing receipts. Review sample accounts separately.');if(data.sample&&confirm('Remove sample students and lessons, including their marks and linked records? Your new students and lessons will stay.')){let d=structuredClone(data);d.sample=false;let real=id=>!/^([sl]\d)$/.test(id);d.students=d.students.filter(s=>real(s.id));d.lessons=d.lessons.filter(l=>real(l.id));let keep=new Set(d.students.flatMap(s=>d.lessons.map(l=>s.id+l.id)));d.records=Object.fromEntries(Object.entries(d.records).filter(([k])=>keep.has(k)));for(let k of ['awards','payments','adjustments'])if(d[k])d[k]=d[k].filter(x=>real(x.sid));for(let k of ['events','messages'])d[k]=d[k].filter(x=>x.ids.every(real));page=0;save(d)}}
@@ -440,4 +512,3 @@ window.addEventListener('beforeunload',e=>{if(ledgerDirty){e.preventDefault();e.
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 init()
 </script></html>
-

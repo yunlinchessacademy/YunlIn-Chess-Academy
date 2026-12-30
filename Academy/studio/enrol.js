@@ -45,12 +45,16 @@ async function stage(req,load,clean){
  insist(!x.locked&&x.intake===121,'Registration unavailable. Check the 12.1 database update.')
  const key=process.env.TURNSTILE_SITE_KEY,secret=process.env.TURNSTILE_SECRET_KEY
  insist(!!key===!!secret,'Check both Turnstile keys.')
- if(req.method==='GET')return {form:current(x.data),...(key?{key}:{})}
+ if(req.method==='GET'){
+ const office=require('./office'),c=office.config(x.data),mode=await office.effective(x.data)
+ return {form:{...current(x.data),open:!['Closed','Waiting'].includes(mode),mode,noticeEn:c.en,noticeZh:c.zh},...(key?{key}:{})}
+ }
  const q=req.body
  insist(!q.website)
  const email=text(q.email,254).toLowerCase()
  insist(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
  const payload=application(x.data,q.profile,clean)
+ await require('./office').registration(x.data,email,payload.profile.children.length)
  if(key){
  const token=text(q.captcha,2048)
  const check=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:new URLSearchParams({secret,response:token}),signal:AbortSignal.timeout(7000)})

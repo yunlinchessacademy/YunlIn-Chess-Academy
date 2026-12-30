@@ -418,5 +418,5 @@ document.addEventListener('change',e=>{
  })
 })
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
-guard10(async()=>{try{await refresh10();home10(location.hash==='#teacher'&&hub.admin?'teacher':location.hash==='#lessons'?'Lesson':'')}catch(e){view.innerHTML=link(T('Sign in at Academy','登入學院'),'/')+' '+link('Chessboard','/chess.html');throw e}})
+guard10(async()=>{try{await refresh10();if(hub.admin&&location.hash==='#health')return await desk11('health');home10(location.hash==='#teacher'&&hub.admin?'teacher':({'#lessons':'Lesson','#exercises':'Exercise','#homework':'Homework','#progress':'progress'})[location.hash]||'')}catch(e){view.innerHTML=link(T('Sign in at Academy','登入學院'),'/')+' '+link('Chessboard','/chess.html');throw e}})
 

@@ -149,6 +149,8 @@ function theme(h){
 function site(d,slug='home',asMember=role!=='guest'){
  d=normal(d);let p=d.pages.find(x=>x.slug===slug),h={...d.theme,...p?.style}
  let links=d.pages.filter(x=>x.menu!=='no').map(x=>'<a '+(x===p?'aria-current="page"':'')+' href="#/'+e(x.slug)+'">'+e(x[lang])+'</a>').join('')
+ if(!asMember)links+='<a data-enrol14 href="/desk.html#register">'+t('報名','Register')+'</a>'
+ links+='<a data-school14 href="/contact.html#school">'+t('學校合作','Schools')+'</a><a href="/contact.html">'+t('聯絡我們','Contact')+'</a>'
  let brand='<a class=brand href="#/home"><img class=crest src="'+logo(h)+'" alt="Yunlin Chess Academy"><span>'+e(h.name)+'<small>'+e(h.nameEn)+'</small></span></a>'
  let header='<div class="line '+(h.header==='stacked'?'stacked':'')+'"><header>'+brand+'<nav>'+links+(asMember?'<a href="/classroom.html">'+t('西洋棋教室','Chess Studio')+'</a>':'')+'</nav><div class=actions><button class=quiet onclick="language()">'+t('EN','中文')+'</button><button class=dark onclick="account()">'+(!asMember?(typeof getSession==='function'&&getSession()?t('申請進度','Application status'):t('會員登入','Sign in')):t('我的帳戶','My account'))+'</button></div></header></div>'
  let content=p?p.blocks.map((b,i)=>{
@@ -163,7 +165,14 @@ function site(d,slug='home',asMember=role!=='guest'){
  return type6(h)+'<div class="website '+(h.sticky==='Yes'?'stick6':'')+'" style="'+e(theme(h))+'">'+header+(demo&&p?.shop?'<div class=sample>'+t('展示商品與參考價，無法下單。','Demo shop · Example products and prices only. No orders are placed.')+'</div>':'')+ '<div class="grid6 g'+Math.max(0,layouts6.indexOf(h.layout))+'">'+content+'</div><footer class=row><span>'+e(h.footer)+'</span><button class=quiet onclick="account()">'+t('會員中心','Member area')+'</button></footer></div>'
 }
 let liveDoc
-function showSite(d){liveDoc=normal(d);if(cfg.key&&!staff()&&liveDoc.pages.some(p=>p.slug===current()&&p.audience==='public'))rpc('view6',{slug6:current()}).catch(()=>{});document.documentElement.lang=lang==='zh'?'zh-Hant':'en';let p=liveDoc.pages.find(p=>p.slug===current());document.title=[p?.[lang],liveDoc.theme.nameEn].filter(Boolean).join(' · ');main.innerHTML=site(liveDoc,current());$('#staff').innerHTML=staff()?toolbar():''}
+function showSite(d){liveDoc=normal(d);if(cfg.key&&!staff()&&liveDoc.pages.some(p=>p.slug===current()&&p.audience==='public'))rpc('view6',{slug6:current()}).catch(()=>{});document.documentElement.lang=lang==='zh'?'zh-Hant':'en';let p=liveDoc.pages.find(p=>p.slug===current());document.title=[p?.[lang],liveDoc.theme.nameEn].filter(Boolean).join(' · ');main.innerHTML=site(liveDoc,current());
+ if(typeof fetch==='function'&&main.querySelector)fetch('/api/contact').then(r=>r.ok?r.json():null).then(c=>{
+ if(!c)return
+ const a=main.querySelector('[data-enrol14]')
+ if(a&&c.mode==='Closed')a.remove()
+ else if(a&&c.mode==='Waiting'){a.href='/contact.html#waiting';a.textContent=t('候補','Waiting list')}
+ if(!c.school)main.querySelector('[data-school14]')?.remove()
+ }).catch(()=>{});$('#staff').innerHTML=staff()?toolbar():''}
 window.addEventListener('hashchange',()=>{if(!editing&&liveDoc){showSite(liveDoc);if(location.hash.startsWith('#/'))window.scrollTo(0,0);else document.getElementById(location.hash.slice(1))?.scrollIntoView()}})
 function staff(){return role==='admin'||role==='designer'}
 function language(){lang=lang==='zh'?'en':'zh';localStorage.ycalang=lang;editing?drawEditor(false):loadSite()}
