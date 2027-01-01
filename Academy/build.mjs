@@ -34,3 +34,20 @@ execFileSync(process.execPath,['tests/audit16.cjs'],{stdio:'inherit',env:{}})
 execFileSync(process.execPath,['tests/api16.cjs'],{stdio:'inherit',env:{}})
 fs.writeFileSync('dist/foundations.html','<!doctype html><meta http-equiv="refresh" content="0;url=/learn"><a href="/learn">Learn chess</a>')
 console.log('16 · course release checks complete')
+
+// Only fingerprint static release assets. Keep runtime config and HTML revalidating.
+import {createHash} from 'node:crypto'
+fs.mkdirSync('dist/static17',{recursive:true})
+for(const file of fs.readdirSync('dist').filter(s=>s.endsWith('.html'))){
+ const path='dist/'+file
+ const html=fs.readFileSync(path,'utf8').replace(/\b(src|href)=(["'])\/?([\w.-]+\.(?:js|css|webp))(?:\?[^"']*)?\2/g,(all,attr,quote,name)=>{
+  if(name==='config.js')return all
+  const data=fs.readFileSync('dist/'+name)
+  const asset='/static17/'+createHash('sha256').update(data).digest('hex').slice(0,20)+'-'+name
+  fs.writeFileSync('dist'+asset,data)
+  return attr+'='+quote+asset+quote
+ })
+ fs.writeFileSync(path,html)
+}
+execFileSync(process.execPath,['tests/traffic17.cjs'],{stdio:'inherit',env:{}})
+console.log('17 · My Academy and versioned public assets ready')

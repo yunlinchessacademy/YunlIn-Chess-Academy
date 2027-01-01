@@ -1,5 +1,22 @@
 const {run}=require('../studio/core.js')
 
+// Only already-authorized, conflicting Learn saves wait here. Keep the
+// database revision check for writers on other instances.
+let retryTail=Promise.resolve(),waiting=0
+async function turn17(){
+ if(waiting>=40)return null
+ waiting++
+ const prior=retryTail
+ let release
+ const done=new Promise(resolve=>{release=resolve})
+ retryTail=prior.then(()=>done)
+ let timer
+ const granted=await Promise.race([prior.then(()=>true),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),3500)})])
+ clearTimeout(timer)
+ const unlock=()=>{waiting--;release()}
+ if(!granted){unlock();return null}
+ return unlock
+}
 module.exports=async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
@@ -14,12 +31,14 @@ module.exports=async function handler(req,res){
  if(q?.action==='ask'&&!aiReady)return error(503,'Connect the AI provider in Vercel first.')
  if(!q||typeof q.action!=='string'||JSON.stringify(q).length>(q.action==='class10'&&q.op==='save'?50000:16000))return error(400,'Request too large')
  async function rpc(body){
-  const r=await fetch(base.replace(/\/$/,'')+'/rest/v1/rpc/yca_studio_bridge',{method:'POST',headers:{apikey,Authorization,'Content-Type':'application/json'},body:JSON.stringify({secret_key,...body}),signal:AbortSignal.timeout(8000)})
+  const r=await fetch(base.replace(/\/$/,'')+'/rest/v1/rpc/yca_studio_bridge',{method:'POST',headers:{apikey,Authorization,'Content-Type':'application/json'},body:JSON.stringify({secret_key,...body}),signal:AbortSignal.timeout(Math.max(1,Math.min(8000,deadline-Date.now())))})
   if(!r.ok){let msg=(await r.json().catch(()=>({}))).message
    if(['Active membership required','Member sign-in required'].includes(msg)||r.status===401)throw Error('access')
    throw Error('setup')}
   return r.json()
  }
+ let unlock
+ const deadline=Date.now()+14500
  try{
   for(let n=0;n<4;n++){
    const ctx=await rpc({})
@@ -50,7 +69,13 @@ module.exports=async function handler(req,res){
     res.setHeader('Content-Encoding','gzip')
     return res.status(200).end(engine)
    }
-   if(result.save&&!(await rpc({replacement:ctx.state,expected:ctx.rev})).saved)continue
+   if(result.save&&!(await rpc({replacement:ctx.state,expected:ctx.rev})).saved){
+    if(n===0&&q.action==='learn16'&&q.op==='finish'){
+     unlock=await turn17()
+     if(!unlock)return error(503,'Busy. Please use Retry save.')
+    }else if(n<3)await new Promise(resolve=>setTimeout(resolve,Math.floor((15+Math.random()*65)*2**n)))
+    continue
+   }
    if(result.ai){
     try{
      const reply=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},signal:AbortSignal.timeout(26000),body:JSON.stringify({model:process.env.OPENAI_MODEL,store:false,max_output_tokens:1100,instructions:'You assist a school chess teacher. Write in the requested language only. Use the supplied chess facts. Plain text, max 90 words. Never give personal, diagnostic or non-chess advice. '+({coach:'Ask one guiding question without giving a move.',review:'Explain the supplied engine suggestion. Do not infer an evaluation.',skills:'Summarise patterns from practice counts. Flag insufficient evidence.',homework:'Recommend a short practice sequence from observed difficulties.',lesson:'Draft a timed lesson with a demonstration, practice, assessment.',exercise:'Write one board exercise question for this exact position. Leave out its answer.'})[q.tool]+' Teacher preferences: '+result.ai.instruction,input:JSON.stringify(result.ai.facts)})})
@@ -65,7 +90,7 @@ module.exports=async function handler(req,res){
    return res.status(200).json(result.out)
   }
   return error(409,'Please refresh and retry')
- }catch(e){return e.message==='access'?error(403,'Please sign in with an active academy membership.'):error(503,'Check Studio database setup and connection.')}
+ }catch(e){return e.message==='access'?error(403,'Please sign in with an active academy membership.'):error(503,'Check Studio database setup and connection.')}finally{unlock?.()}
 }
 
 // Stockfish.js 11 asm.js, unchanged GPLv3 build from studio/engine.gz. See public/GPL.txt.

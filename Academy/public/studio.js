@@ -80,6 +80,7 @@ function openPage(name,l=null){
  reset(new Chess(l?.fen||new Chess().fen()));art=l?[...l.art]:[]
  paint(true)
 }
+let retryAt17=0,errors17=0
 async function update(action='sync',args={}){
  if(pending){if(action==='submit'){const atPage=pageEpoch;setTimeout(()=>{if(atPage===pageEpoch&&lesson?.id===args.id&&locked&&data)update(action,args)},150)}else if(action!=='sync')say('Please retry in a moment');return}
  pending=true
@@ -91,7 +92,7 @@ async function update(action='sync',args={}){
  }
  const prev=data,first=!data,changed=first||data.serial!==result.serial||data.admin!==result.admin
  if(!result.teaching)throw Error('Studio 8 needs the matching Academy/api/studio.js and Academy/studio/core.js')
- data=result;profile=result.student;last=Date.now();pending=false
+ errors17=retryAt17=0;data=result;profile=result.student;last=Date.now();pending=false
  if(!data.admin&&data.room?.joined&&!data.room.paused&&page!=='live')return openPage('live')
  el('studio').hidden=el('bar').hidden=false
  if(first||page==='coach'&&!data.admin||lesson&&!data.lessons.some(x=>x.id===lesson.id)){
@@ -106,6 +107,7 @@ async function update(action='sync',args={}){
  if(lesson?.goal==='mate'&&engineOn()&&ai()&&!busy&&!locked&&!broken)refresh()
  if(action!=='sync'&&action!=='submit')say(tr('✓ Saved','✓ 已儲存'))
  }catch(e){
+ if(action==='sync')retryAt17=Date.now()+Math.min(60000,2000*2**Math.min(errors17++,5))+Math.random()*1000
  pending=false;say(e.message);if(action==='sync')profile=undefined
  if(action==='sync'||!last||Date.now()-last>20000){
  release();data=null;el('studio').hidden=el('bar').hidden=true
@@ -355,7 +357,7 @@ function tick(){
 }
 setInterval(tick,300)
 translate();update()
-setInterval(()=>{if(!document.hidden&&Date.now()-last>(data?.room?.clock?1400:data?.config.mode==='economy'?8500:data?.room||page==='live'?2400:6500))update()},1000)
+setInterval(()=>{if(!document.hidden&&Date.now()>=retryAt17&&Date.now()-last>(data?.room?.clock?1400:data?.room||page==='live'?(data?.config.mode==='economy'?8500:2400):data?.config.mode==='economy'?30000:15000))update()},1000)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release();else update().then(()=>{if(data&&ai()&&!locked)refresh()})})
 function editPosition(){
  let d=node('dialog',document.body);d.style.width='min(94vw,490px)'

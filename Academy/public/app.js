@@ -152,7 +152,7 @@ function site(d,slug='home',asMember=role!=='guest'){
  if(!asMember)links+='<a data-enrol14 href="/desk.html#register">'+t('報名','Register')+'</a>'
  links+='<a data-school14 href="/contact.html#school">'+t('學校合作','Schools')+'</a><a href="/contact.html">'+t('聯絡我們','Contact')+'</a>'
  let brand='<a class=brand href="#/home"><img class=crest src="'+logo(h)+'" alt="Yunlin Chess Academy"><span>'+e(h.name)+'<small>'+e(h.nameEn)+'</small></span></a>'
- let header='<div class="line '+(h.header==='stacked'?'stacked':'')+'"><header>'+brand+'<nav>'+links+(asMember?'<a href="/classroom.html">'+t('西洋棋教室','Chess Studio')+'</a>':'')+'</nav><div class=actions><button class=quiet onclick="language()">'+t('EN','中文')+'</button><button class=dark onclick="account()">'+(!asMember?(typeof getSession==='function'&&getSession()?t('申請進度','Application status'):t('會員登入','Sign in')):t('我的帳戶','My account'))+'</button></div></header></div>'
+ let header='<div class="line '+(h.header==='stacked'?'stacked':'')+'"><header>'+brand+'<nav>'+links+(asMember?'<a href="/classroom.html">'+t('西洋棋教室','Chess Studio')+'</a>':'')+'</nav><div class=actions><a class="academy17" href="/desk.html">'+t('我的學院','My Academy')+'</a><button class=quiet onclick="language()">'+t('EN','中文')+'</button><button class=dark onclick="account()">'+(!asMember?(typeof getSession==='function'&&getSession()?t('申請進度','Application status'):t('會員登入','Sign in')):t('我的帳戶','My account'))+'</button></div></header></div>'
  let content=p?p.blocks.map((b,i)=>{
  if(b.kind==='product')return (p.blocks[i-1]?.kind==='product'?'':'<section class=products>')+card(b,i)+(p.blocks[i+1]?.kind==='product'?'':'</section>')
  let v=b[lang],title=e(v.title),body=e(v.body),image=pic(b.image),label=e(lang==='zh'?b.ctaZh:b.ctaEn),url=safeUrl(b.url)
@@ -165,8 +165,16 @@ function site(d,slug='home',asMember=role!=='guest'){
  return type6(h)+'<div class="website '+(h.sticky==='Yes'?'stick6':'')+'" style="'+e(theme(h))+'">'+header+(demo&&p?.shop?'<div class=sample>'+t('展示商品與參考價，無法下單。','Demo shop · Example products and prices only. No orders are placed.')+'</div>':'')+ '<div class="grid6 g'+Math.max(0,layouts6.indexOf(h.layout))+'">'+content+'</div><footer class=row><span>'+e(h.footer)+'</span><button class=quiet onclick="account()">'+t('會員中心','Member area')+'</button></footer></div>'
 }
 let liveDoc
+let flags17,flagsUntil17=0
+function publicFlags17(){
+ if(!flags17||Date.now()>=flagsUntil17){
+  flagsUntil17=Date.now()+15000
+  flags17=fetch('/api/contact').then(r=>r.ok?r.json():null).catch(()=>null)
+ }
+ return flags17
+}
 function showSite(d){liveDoc=normal(d);if(cfg.key&&!staff()&&liveDoc.pages.some(p=>p.slug===current()&&p.audience==='public'))rpc('view6',{slug6:current()}).catch(()=>{});document.documentElement.lang=lang==='zh'?'zh-Hant':'en';let p=liveDoc.pages.find(p=>p.slug===current());document.title=[p?.[lang],liveDoc.theme.nameEn].filter(Boolean).join(' · ');main.innerHTML=site(liveDoc,current());
- if(typeof fetch==='function'&&main.querySelector)fetch('/api/contact').then(r=>r.ok?r.json():null).then(c=>{
+ if(typeof fetch==='function'&&main.querySelector)publicFlags17().then(c=>{
  if(!c)return
  const a=main.querySelector('[data-enrol14]')
  if(a&&c.mode==='Closed')a.remove()
@@ -175,7 +183,7 @@ function showSite(d){liveDoc=normal(d);if(cfg.key&&!staff()&&liveDoc.pages.some(
  }).catch(()=>{});$('#staff').innerHTML=staff()?toolbar():''}
 window.addEventListener('hashchange',()=>{if(!editing&&liveDoc){showSite(liveDoc);if(location.hash.startsWith('#/'))window.scrollTo(0,0);else document.getElementById(location.hash.slice(1))?.scrollIntoView()}})
 function staff(){return role==='admin'||role==='designer'}
-function language(){lang=lang==='zh'?'en':'zh';localStorage.ycalang=lang;editing?drawEditor(false):loadSite()}
+function language(){lang=lang==='zh'?'en':'zh';localStorage.ycalang=lang;editing?drawEditor(false):liveDoc?showSite(liveDoc):loadSite()}
 function notice(s){$('#notice').textContent=s}
 async function loadSite(){try{role=getSession()?await rpc('role'):'guest';let live=await rpc('site');showSite(live||{theme:starter().theme,blocks:[block('text','','','網站準備中','Opening soon','歡迎回來！請使用會員登入。','Sign in above to access your account.')]});notice('')}catch(err){role='guest';showSite({theme:starter().theme,blocks:[]});notice('Could not load the website. Check your connection and the Supabase settings. '+err.message)}}
 function button(text,fn,cls='quiet'){return '<button type=button class="'+cls+'" onclick="'+e(fn)+'">'+e(text)+'</button>'}
@@ -228,7 +236,7 @@ async function loginRecord121(){
 function account(mode='login'){
 if(getSession()){
 if(role==='guest'){location.assign('/desk.html');return}
-modal(t('我的帳戶','My account'),'<p>'+e(getSession().email)+'</p><nav style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0"><a class="btn" href="/desk.html">'+t('會員中心','My dashboard')+'</a><a class="btn" href="/family.html">'+t('續課與學習報告','Renewals & reports')+'</a><a class="btn" href="/learn">'+t('西洋棋基礎冒險','Learn chess')+'</a><a class="btn" href="/chess.html">'+t('下棋','Play chess')+'</a><a class="btn" href="/classroom.html#lessons">'+t('我的課程','My lessons')+'</a><a class="btn" href="/chess.html#live">'+t('會員對戰與比賽','Member games & cups')+'</a></nav><div class=actions>'+button(t('家庭專區','My family'),'myFamily()','')+button(t('收件匣','Inbox'),'inbox()','')+(role==='member'?button(t('報名與申請','Request desk'),'application6()'):'')+((staff()||role==='verify')?button('Authenticator','security6()'):'')+(role==='admin'?button('Send message','sendMail()')+'<a href="coach.html">Manage academy</a>':'')+(staff()?button('Admin panel','dlg.close();editor()'):'')+button(t('變更密碼','Change password'),"details13('password')")+(role==='member'?button(t('變更電子郵件','Change email'),"details13('email')"):'')+button(t('登出','Sign out'),'signout()','dark')+'</div>');return}
+modal(t('我的帳戶','My account'),'<p>'+e(getSession().email)+'</p><nav style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0"><a class="btn" href="/desk.html">'+t('我的學院','My Academy')+'</a><a class="btn" href="/family.html">'+t('續課與學習報告','Renewals & reports')+'</a><a class="btn" href="/learn">'+t('西洋棋基礎冒險','Learn chess')+'</a><a class="btn" href="/chess.html">'+t('下棋','Play chess')+'</a><a class="btn" href="/classroom.html#lessons">'+t('我的課程','My lessons')+'</a><a class="btn" href="/chess.html#live">'+t('會員對戰與比賽','Member games & cups')+'</a></nav><div class=actions>'+button(t('家庭專區','My family'),'myFamily()','')+button(t('收件匣','Inbox'),'inbox()','')+(role==='member'?button(t('報名與申請','Request desk'),'application6()'):'')+((staff()||role==='verify')?button('Authenticator','security6()'):'')+(role==='admin'?button('Send message','sendMail()')+'<a href="coach.html">Manage academy</a>':'')+(staff()?button('Admin panel','dlg.close();editor()'):'')+button(t('變更密碼','Change password'),"details13('password')")+(role==='member'?button(t('變更電子郵件','Change email'),"details13('email')"):'')+button(t('登出','Sign out'),'signout()','dark')+'</div>');return}
 if(mode==='signup')return location.assign('/desk.html#register')
 if(mode==='resend')return modal(t('重寄驗證信','Resend verification'),'<label>Email<input type=email name=email required></label>',t('寄出','Send'),async f=>{await auth('resend',{type:'signup',email:f.email});feedback(t('請查看信箱','Check your inbox if verification is pending.'))})
 let forgot=mode==='forgot',signup=mode==='signup',title=forgot?t('忘記密碼','Forgot password'):signup?t('建立帳戶','Create account'):t('會員登入','Sign in')

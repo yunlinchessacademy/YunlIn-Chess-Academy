@@ -37,7 +37,7 @@ function available(cfg,p,id){
 function run(ctx,q,allowed){
  const {state,me,admin,profiles,roster}=ctx
  const box=state.path16??={cfg:initial(),people:{}},cfg=box.cfg
- const people=Object.entries(profiles||{}).flatMap(([uid,ps])=>Object.entries(ps).map(([sid,name])=>({key:uid+'/'+sid,name})))
+ const people=admin?Object.entries(profiles||{}).flatMap(([uid,ps])=>Object.entries(ps).map(([sid,name])=>({key:uid+'/'+sid,name}))):[]
  const send=(out,save=false)=>{if(save)check(new TextEncoder().encode(JSON.stringify(box)).length<=550000,'Learning storage limit reached. Ask the owner.');return {out,save}}
  const guard=()=>check(admin,'Coach access required')
  const person=k=>unpack(box.people[k]||blank())
@@ -103,6 +103,7 @@ function run(ctx,q,allowed){
  const policy=options(cfg,id),extra=policy.exam||q.exam?0:policy.extra
  check(!(policy.exam&&q.hint)&&P.passes(m,q.moves,extra),'Finish within the move target.')
  const record=String(q.moves.length)+(q.hint?'H':'')
+ if(p.last===id&&p.done[id]===record)return send(view())
  if(!p.done[id]||parseInt(record)<parseInt(p.done[id])||parseInt(record)===parseInt(p.done[id])&&!q.hint)p.done[id]=record
  p.last=id;box.people[key]=pack(p)
  return send(view(),true)

@@ -122,7 +122,7 @@ async function handle(token,q){
  form.mode=office.gate(d,x.email)==='Closed'?'Closed':await office.effective(d)
  form.open=!['Waiting','Closed'].includes(form.mode)
  form.noticeEn=c.en;form.noticeZh=c.zh}
- return {app,email:x.email,children,form,signed:receipt(d,app)}
+ return {schedule17:children.some(c=>c.active&&c.studio)?d.settings?.schedule17||'':'',app,email:x.email,children,form,signed:receipt(d,app)}
  }
  if(q.op==='apply'){
  require12(!admin&&(!a||a.email!==x.email||a.state==='more'),'Already submitted. Refresh your dashboard.')
@@ -225,7 +225,7 @@ async function handle(token,q){
  const text={activated:'Your account is approved and a student membership is active. 您的帳戶已核准，學生資格已啟用。',approved:'Your account is approved. Check your student link and payment status. 帳戶已核准，請確認學生連結及繳費狀態。',more:'Please sign in and update your application. 請登入補充申請資料。',suspended:'Access has been suspended. Contact the coach. 帳戶暫停，請聯絡教練。',archived:'This application has been archived. 申請已封存。',rejected:'Your application was not approved. Please contact the coach. 申請未通過，請聯絡教練。'}
  if(d.settings?.decisions!==false)batch=add(d,'email',[{uid:q.id,dest:b.email,state:b.state,active,revision:b.revision}],'Yunlin Chess Academy · Application update',d.templates[key]||text[key],Date.now(),'decision')
  }else if(q.op==='options'){
- d.settings={securityMail:!!q.securityMail,alerts:!!q.alerts,decisions:!!q.decisions,staffMail:q.staffMail!==false}
+ d.settings={schedule17:q.schedule17===undefined?d.settings?.schedule17||'':txt(q.schedule17,800,0),securityMail:!!q.securityMail,alerts:!!q.alerts,decisions:!!q.decisions,staffMail:q.staffMail!==false}
  log(x,'Notification preferences')
  }else if(q.op==='template'){
  const name=txt(q.name,45)

@@ -27,7 +27,10 @@ async function main(){
  assert.equal((await handle(p,{op:'home'})).children.length,0)
  await handle(a,change)
  await assert.rejects(handle(a,change))
+ await assert.rejects(handle(p,{op:'options',schedule17:'wrong'}))
+ await handle(a,{op:'options',schedule17:'Friday at 4 pm',decisions:false})
  const home=await handle(p,{op:'home'})
+ assert.equal(home.schedule17,'Friday at 4 pm')
  assert.equal(home.children.length,2);assert(!JSON.stringify(home).includes('privateId'))
  await handle(p,{op:'consent',revision:2,ai:false,notices:false})
  const q={op:'preview',channel:'line',ids:['one','two','three'],subject:'Hi',text:'Meet'}

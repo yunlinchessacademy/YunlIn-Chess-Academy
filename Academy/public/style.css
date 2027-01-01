@@ -37,3 +37,5 @@ body.admin{background:#f0f1ee;color:#202523;--accent:#ffce46;--round:9px}.admin 
 
 .website nav [data-enrol14]{padding:6px 13px;background:#ffce43;color:#14382e;border-radius:10px}
 @media(max-width:1000px){.website nav{flex-wrap:wrap;gap:8px 15px;white-space:normal}.website nav a{padding-block:6px}}
+
+.website .actions .academy17{color:#14382f;background:#ffda69;border-radius:12px;text-decoration:none;font-weight:750;padding:11px 14px;white-space:nowrap}.website .actions{flex-wrap:wrap;max-width:100%}

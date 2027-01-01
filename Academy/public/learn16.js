@@ -2,7 +2,7 @@
 'use strict'
 const L=Progress16,P=Path16,F=Foundations,B=Book16,$=id=>document.getElementById(id),screen=$('screen'),menu=$('menu')
 const demo=!!window.ycaDemo16,site='https://yunlin-chess-academy.vercel.app'
-let hub,cfg,p,student='',coach=false,preview=false,busy=false,zh=false,muted=false,focus=false,current='',seq=0,ac,tab='Library',chosen='king/01/01',person='',mode='learn',timer
+let hub,cfg,p,student='',coach=false,preview=false,busy=false,zh=!demo&&typeof localStorage!=='undefined'&&localStorage.ycalang==='zh',muted=false,focus=false,current='',seq=0,ac,tab='Library',chosen='king/01/01',person='',mode='learn',timer
 const T=(a,b)=>zh?b:a
 const names=['King','Rook','Bishop','Queen','Knight','Pawn','Protection','Capture','Teamwork','Checkmate'],cn=['國王','城堡','主教','皇后','騎士','小兵','保護','吃子','團隊合作','將死']
 const rewards=['👑','🍕','💎','🍬','🥕','🍪','🛡️','🎯','🤝','🏆']
@@ -41,12 +41,13 @@ async function api(op,args={}){
 }
 function accept(r){hub=r;cfg=r.cfg;p=r.p;coach=!!r.admin}
 async function boot(k=''){
- preview=false;student='';mode='learn';let h=await api('list')
+ preview=false;student='';mode='learn';let h=await api('list',{auto17:true})
  if(h.admin){accept(h);if(k){preview=true;p=L.blank()}return go(k,false)}
  const list=Object.keys(h.profiles)
  if(!list.length){screen.replaceChildren();el(screen,'p','No active student. Please check your Academy membership.');if(!demo)link(screen,'My dashboard','/desk.html');return}
  student=list[0]
- if(list.length>1&&k&&!demo){screen.replaceChildren();el(screen,'h1','Choose a student');for(const id of list)btn(screen,h.profiles[id],()=>choose(id,k));return}
+ if(list.length===1&&h.p){accept(h);return go(k,false)}
+ if(list.length>1&&!demo){screen.replaceChildren();el(screen,'h1',T('Choose a student','選擇學生'));for(const id of list)btn(screen,h.profiles[id],()=>choose(id,k));return}
  await choose(student,k)
 }
 async function choose(id,k){let h=await api('list',{student:id});student=id;accept(h);return go(k,false)}
@@ -59,7 +60,7 @@ function clean(){
  btn(menu,zh?'English':'繁體中文',()=>{zh=!zh;return go(current,false)})
  }
  if(coach)btn(menu,preview?'Exit preview':'Student view',()=>{preview=!preview;p=L.blank();return go('')},'gold')
- if(!demo)link(menu,coach?'Academy admin':T('Account','帳戶'),coach?'/coach.html':'/desk.html')
+ if(!demo)link(menu,coach?'Academy admin':T('My Academy','我的學院'),coach?'/coach.html':'/desk.html')
 }
 const seqFor=c=>L.sequence(cfg,c),completed=a=>a.filter(id=>p.done[id]).length
 const can=id=>preview||L.available(cfg,p,id)
@@ -73,10 +74,11 @@ function nextOf(c){const a=seqFor(c);return a.find(k=>can(k)&&!p.done[k])||a.fin
 async function go(k='',push=true){
  if(!L.keys.includes(k))k=''
  current=k;clean()
- if(!demo&&push&&location.pathname!==href(k))history.pushState(null,'',href(k))
+ if(!demo&&push&&(location.pathname!==href(k)||location.hash))history.pushState(null,'',href(k))
  if(coach&&!preview)return admin()
  if(!preview&&!hub.allowed){el(screen,'h2',T('Learning is paused. Please contact your coach.','學習已暫停，請聯絡教練。'));return}
  if(k&&(!courses().includes(L.course(k))||L.path(k).some(a=>meta(a).hidden)||L.ids.includes(k)&&!can(k))){el(screen,'h2',T('Locked. Complete earlier exercises or ask your coach.','尚未解鎖，請完成前面的練習或聯絡教練。'));btn(screen,'Courses',()=>go(''));return}
+ if(!k&&!demo&&!push&&location.hash==='#awards'&&!coach)return awards()
  if(!k)return home()
  if(P.courses.includes(k)||B[k])return folder(k)
  btn(screen,T('Back to lesson','回到課程'),()=>go(L.lesson(k)))
@@ -97,7 +99,7 @@ function home(){
  let a=seqFor(c),b=btn(g,'',()=>go(c),'tile'),r=row(b);stamp(r,c);const text=div(r,'');el(text,'small',T('COURSE ','課程 ')+L.pad(index(c)+1));el(text,'h2',label(c));bar(b,T('Exercises','練習'),completed(a),a.length)
  }
 }
-function awards(){current='';clean();if(!preview&&!hub.allowed)return go('')
+function awards(){current='';clean();if(!demo&&!coach&&location.hash!=='#awards')history.pushState(null,'','/learn#awards');if(!preview&&!hub.allowed)return go('')
  el(screen,'h1',T('My achievements','我的成就'));const g=div(screen,'grid')
  for(const c of courses()){let a=seqFor(c),d=panel(g);stamp(d,c);el(d,'h2',label(c));bar(d,T('Course','課程'),completed(a),a.length);for(const l of L.sorted(cfg,c)){let z=a.filter(i=>L.lesson(i)===l);if(z.length&&completed(z)===z.length)el(d,'p','✓ '+label(l))}}
 }

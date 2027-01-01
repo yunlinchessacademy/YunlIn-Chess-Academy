@@ -97,15 +97,34 @@ function proof(r,p){
  return '<details><summary>'+t('Accepted agreements','已同意條款')+' · v'+r.version+' · '+e(r.display)+' · '+e(time(r.at))+'</summary>'+f.rules.map(u=>'<article><b>✓ '+e(r.display==='zh'?u.zh:u.en)+'</b><p>'+e(r.display==='zh'?u.chinese:u.english)+'</p></article>').join('')+f.questions.map((u,i)=>'<p>'+e(u.en)+' · '+e(p?.answers?.[i])+'</p>').join('')+'</details>'
 }
 
+function academy17(){
+ const active=state.children.filter(c=>c.active&&c.studio!==false)
+ if(!active.length)return ''
+ const cards=[
+ ['/learn','Learn chess','學棋','Continue your course','繼續上次的課程','M3 5h7l2 2 2-2h7v14h-7l-2 2-2-2H3z M12 7v14'],
+ ['/classroom.html#lessons','My lessons','我的課程','Study with your coach','跟教練學習','M2 9l10-5 10 5-10 5z M6 11v6q6 5 12 0v-6 M22 9v8'],
+ ['/classroom.html#homework','Homework','我的作業','See your assignments','查看指定作業','M8 5H4v16h16V5h-4 M8 3h8v4H8z M8 14l3 3 5-6'],
+ ['/classroom.html#exercises','Exercises','練習題','Solve a position','解開棋題','M3 3h18v18H3z M3 12h18 M12 3v18 M3 3l9 9 M12 12l9 9'],
+ ['/chess.html','Play chess','下棋','Practice or play a member','自由練習或會員對弈','M5 3h3v4h2V3h4v4h2V3h3v7l-3 2v5l3 2v2H5v-2l3-2v-5l-3-2z M8 17h8'],
+ ['/classroom.html#progress','My progress','我的進度','Review classroom results','查看課堂成果','M3 21h18 M6 17v-5 M12 17V8 M18 17V3'],
+ ['/learn#awards','Achievements','我的成就','Completed Learn lessons','已完成的學棋課程','M6 3h12v6a6 6 0 0 1-12 0z M6 5H2q0 7 5 7 M18 5h4q0 7-5 7 M12 15v6 M7 21h10']
+ ]
+ return '<div class="tiles17">'+cards.map(([url,en,cn,sub,zhSub,path])=>'<a href="'+url+'"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg><b>'+t(en,cn)+'</b><span>'+t(sub,zhSub)+'</span></a>').join('')+'</div><section class="dates17"><h2>'+t('Academy schedule','學院課表')+'</h2><div>'+e(state.schedule17||t('Ask your coach for the next class time.','請向教練確認下次上課時間。'))+'</div></section>'
+}
+
 function member(){
  const a=state.app,p=a?.profile||{}
+ document.documentElement?.setAttribute?.('lang',zh?'zh-Hant':'en')
  tabs.innerHTML=link(t('Academy home','學院首頁'),'/')+btn(t('Refresh status','重新整理'),'reload')
  let html='<section class="hero"><small>'+t('EMAIL VERIFIED','電子郵件已驗證')+' · '+e(state.email)+'</small><h1>'+(a?t(...labels[a.state]):t('Complete your family application','填寫家庭申請表'))+'</h1>'+e(a?.note||'')+'</section>'
  if(!a&&state.form?.open===false){page.innerHTML='<section>'+e(t(state.form.noticeEn,state.form.noticeZh))+' '+(state.form.mode==='Waiting'?link(t('Join waiting list','登記候補'),'/contact.html#waiting'):link(t('Contact','聯絡我們'),'/contact.html'))+'</section>';return}
  if(!a||a.state==='more')return enrol(p)
- html+=proof(state.signed,p)
  if(a.state==='approved'){
- html+='<section><h2>'+t('Family permissions','家庭授權')+'</h2>'+tick(t('Allow AI-assisted practice','同意 AI 輔助學習'),'ai',p.ai)+tick(t('Receive Academy announcements through my selected family channels','透過已選擇的管道接收學院通知'),'notices',p.notices)+btn(t('Save permissions','儲存授權'),'consent')+'</section>'
+ document.title=t('My Academy','我的學院')+' · Yunlin Chess Academy'
+ html='<section class="hero"><small>YUNLIN CHESS ACADEMY</small><h1>'+t('My Academy','我的學院')+'</h1>'+e(state.email)+'</section>'+academy17()+
+ '<div class="row">'+link(t('My membership · LINE & reports','我的會籍、LINE 與報告'),'/family.html')+link(t('My profile & history','個人資料與紀錄'),'/#account12')+'</div><h2 class="membership17">'+t('Membership','會籍')+'</h2>'
+ }else html+=proof(state.signed,p)
+ if(a.state==='approved'){
  if(!state.children.length)html+='<section>'+t('Ask the coach to link your student record or check a suspension.','請教練連結學生資料或確認是否暫停使用。')+'</section>'
  for(const c of state.children){
  let m=c.summary||{}
@@ -117,9 +136,9 @@ function member(){
 
  html+='<section><span class="tag">'+(c.active?t('Active','有效'):c.mode==='Paused'?t('Paused','已暫停'):c.mode==='Limited'?t('Limited access','有限權限'):m.due>0?t('Payment pending','待付款'):m.left<=0?t('Renewal needed','請續課'):t('Check expiry with coach','請教練確認期限'))+'</span><h2>'+e(c.name)+'</h2><div class="grid"><article>'+t('Classes remaining','剩餘堂數')+'<h2>'+e(m.left)+'</h2></article><article>'+t('Balance due','待付金額')+'<h2>NT$ '+e(m.due)+'</h2></article><article>LINE<h2>'+(c.linked?t('Linked','已連結'):t('Link in Family','請至家庭專區連結'))+'</h2></article></div></section>'
  }
- html+='<div class="row">'+link(t('Family, LINE & reports','家庭、LINE 與報告'),'/family.html')+link(t('My account & history','帳戶及紀錄'),'/#account12')
- if(state.children.some(c=>c.active&&c.studio!==false))html+=link(t('Learn chess','西洋棋基礎冒險'),'/learn')+link(t('Play chess','下棋'),'/chess.html')+link(t('Lessons','課程'),'/classroom.html#lessons')+link(t('Exercises','練習'),'/classroom.html#exercises')+link(t('Homework','作業'),'/classroom.html#homework')+link(t('Progress','進度'),'/classroom.html#progress')
- html+='</div>'
+ html+='<section><h2>'+t('Family permissions','家庭授權')+'</h2>'+tick(t('Allow AI-assisted practice','同意 AI 輔助學習'),'ai',p.ai)+tick(t('Receive Academy announcements through my selected family channels','透過已選擇的管道接收學院通知'),'notices',p.notices)+btn(t('Save permissions','儲存授權'),'consent')+'</section>'
+ html+=proof(state.signed,p)
+ if(a.note)html+='<section>'+e(a.note)+'</section>'
  if(location.hash==='#access')html+='<section>'+t('If your account is active, ask your coach about the release date or restrictions for this activity.','若帳戶有效，請詢問教練活動開放時間及權限。')+'</section>'
  }else html+='<section>'+t('You are signed in. Your coach can review your registration. Check back here for updates.','已登入。教練可審核您的申請，請回此頁查看結果。')+'</section>'
  page.innerHTML=html
@@ -135,7 +154,7 @@ function admin(){
  else if(tab==='Messages')composer()
  else if(tab==='History'){
  page.innerHTML='<h1>Delivery history</h1><p>Accepted means the provider accepted the request. Check the provider before acting on unknown or sending results.</p>'+btn('Process due queue now','drain','gold')+state.queue.map(j=>'<details><summary>'+e(time(j.when)+' · '+j.channel+' · '+j.state+' · '+j.subject)+'</summary><small>'+e(j.sid||state.apps[j.uid]?.email||'Admin')+' · '+e(j.id)+'</small><pre>'+e(j.text)+'</pre>'+(j.state==='failed'?btn('Requeue','retry:'+j.id):j.state==='queued'?btn('Cancel','cancel:'+j.id):'')+'</details>').join('')+'<h2>Application activity</h2>'+state.log.map(l=>'<p>'+e(time(l.at)+' · '+l.event+' · '+(state.apps[l.ref]?.email||l.ref)+' · '+l.actor)+'</p>').join('')
- }else page.innerHTML='<h1>Delivery settings</h1><section><h2>Staff directory</h2>'+(state.staff||[]).map(f=>'<p>'+e(f.email)+' · '+e(f.kind)+' · '+(f.active?'Active':'Inactive')+'</p>').join('')+'</section><section><p>Production · '+state.production+'<br>Scheduled sending · '+state.auto+'<br>Custom email sender configured · '+state.mailReady+'<br>Message delivery gate · '+state.send+'</p>'+tick('Email account holders on a new browser sign-in','securityMail',state.settings.securityMail===true)+tick('Email every active administrator after verification','staffMail',state.settings.staffMail!==false)+tick('Queue private LINE alerts for new applications','alerts',state.settings.alerts)+tick('Queue decision emails to verified applicants','decisions',state.settings.decisions!==false)+'<p>Automatic notices join the daily queue. Save templates named registration, pending, approved, activated, security, more, rejected, archived or suspended in Messages to customise decision text.</p>'+btn('Save preferences','options','gold')+'</section><section>'+btn('Check LINE monthly usage','quota')+' '+link('Security & history','/coach.html#18')+' '+link('Teaching centre','/classroom.html#teacher')+'</section><section>'+btn('Clean up old records','purge')+'<p>Removes closed delivery records older than 30 days and private forms for rejected or archived applications after 90 days. Account and decision records remain.</p></section>'
+ }else page.innerHTML='<h1>Academy & delivery settings</h1><section><label>Academy schedule · shown to all active learning families<textarea id="schedule17" rows="4" maxlength="800">'+e(state.settings.schedule17)+'</textarea></label><small>Include dates and times in Taiwan time. Leave out personal details. Use Save preferences below.</small></section><section><h2>Staff directory</h2>'+(state.staff||[]).map(f=>'<p>'+e(f.email)+' · '+e(f.kind)+' · '+(f.active?'Active':'Inactive')+'</p>').join('')+'</section><section><p>Production · '+state.production+'<br>Scheduled sending · '+state.auto+'<br>Custom email sender configured · '+state.mailReady+'<br>Message delivery gate · '+state.send+'</p>'+tick('Email account holders on a new browser sign-in','securityMail',state.settings.securityMail===true)+tick('Email every active administrator after verification','staffMail',state.settings.staffMail!==false)+tick('Queue private LINE alerts for new applications','alerts',state.settings.alerts)+tick('Queue decision emails to verified applicants','decisions',state.settings.decisions!==false)+'<p>Automatic notices join the daily queue. Save templates named registration, pending, approved, activated, security, more, rejected, archived or suspended in Messages to customise decision text.</p>'+btn('Save preferences','options','gold')+'</section><section>'+btn('Check LINE monthly usage','quota')+' '+link('Security & history','/coach.html#18')+' '+link('Teaching centre','/classroom.html#teacher')+'</section><section>'+btn('Clean up old records','purge')+'<p>Removes closed delivery records older than 30 days and private forms for rejected or archived applications after 90 days. Account and decision records remain.</p></section>'
 }
 function rows(){
  const q=val('filter').toLowerCase(),status=val('status')
@@ -198,7 +217,7 @@ document.addEventListener('click',ev=>{
  if(!confirm('Send one email to '+u.email+'?'))return
  await auth(u.confirmed?'recover':'resend',u.confirmed?{email:u.email}:{email:u.email,type:'signup'});return note('Request submitted. Check provider logs.')
  }else if(k==='all'||k==='none'){document.querySelectorAll('#targets input').forEach(x=>x.checked=k==='all');return}
- else if(k==='options')await api('options',{securityMail:on('securityMail'),staffMail:on('staffMail'),decisions:on('decisions'),alerts:on('alerts')})
+ else if(k==='options')await api('options',{schedule17:val('schedule17'),securityMail:on('securityMail'),staffMail:on('staffMail'),decisions:on('decisions'),alerts:on('alerts')})
  else if(k==='template')await api('template',{name:val('subject'),text:val('text')})
  else if(k==='quota'){let r=await api('quota');return note('LINE this month · '+r.used+' / '+r.limit)}
  else if(k==='translate'){

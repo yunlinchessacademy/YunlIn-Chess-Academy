@@ -23,6 +23,10 @@ function move(g,u){
 }
 function run(ctx,q,now=Date.now()){
  if(q.action==='foundations15'||q.action==='learn16'){
+  if(q.action==='learn16'&&q.op==='list'&&q.auto17===true&&!ctx.admin&&!q.student){
+   const ids=Object.keys(ctx.profiles?.[ctx.me]||{})
+   if(ids.length===1)q={...q,student:ids[0]}
+  }
   const {state:s,me,admin,roster}=ctx,student=q.student
   const c={...defaults,...s.config},policy=ctx.rules13?.[student]||{},owner=me+'/'+student
   const local=s.class10?.policy?.[owner]||{}
