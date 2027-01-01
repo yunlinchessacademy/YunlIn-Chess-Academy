@@ -4,8 +4,8 @@ let state={config:{enabled:true}},rev=0,reads=0,writes=0,flags=0
 const delay=()=>new Promise(r=>setTimeout(r,2))
 global.fetch=async(url,o)=>{
  const b=JSON.parse(o.body)
- if(url.endsWith('yca_office14')){flags++;await delay();return Response.json({data:{apps:{}},sensitive:'hidden'})}
- assert(url.endsWith('yca_studio_bridge'))
+ if(url.endsWith('yca18_office14')){flags++;await delay();return Response.json({data:{apps:{}},sensitive:'hidden'})}
+ assert(url.endsWith('yca18_studio_bridge'))
  const me=o.headers.Authorization.slice(7)
  await delay()
  if(b.replacement){
@@ -14,7 +14,7 @@ global.fetch=async(url,o)=>{
   rev++;state=b.replacement;return Response.json({saved:true})
  }
  reads++
- return Response.json({version:7,rev,state,me,roster:{[me]:me},rules13:me==='blocked'?{kid:{Exercise:'Block'}}:{},profiles:{[me]:me==='siblings'?{a:'A',b:'B'}:{kid:me},other:{x:'private-name'}}})
+ return Response.json({version:7,access18:{},rev,state,me,roster:{[me]:me},rules13:me==='blocked'?{kid:{Exercise:'Block'}}:{},profiles:{[me]:me==='siblings'?{a:'A',b:'B'}:{kid:me},other:{x:'private-name'}}})
 }
 async function call(fn,req){
  const headers={}

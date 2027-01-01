@@ -22,7 +22,7 @@ global.fetch=async(url,o)=>{
  return Response.json({data,rev,session,intake:121,intakeRows,staff,who:token?.slice(7),admin:token===a,email:addr,accounts:[{id:'family',email:addr}],verified:[{id:'family',email:addr,confirmed:false},{id:'old',email:'legacy@example.org',confirmed:true}]})
  }
  if(url.endsWith('/yca_stage121')){assert(!JSON.stringify(b).includes('password'));staged=b;return Response.json('ticket')}
- if(url.endsWith('/yca_nine'))return Response.json({admin:token===a,children:[]})
+ if(url.endsWith('/yca18_nine'))return Response.json({admin:token===a,children:[]})
  if(url==='https://api.resend.com/emails'){
  assert.equal(b.to.length,1);assert(!b.html.includes('Student 1'));mails.push(b.to[0]);return Response.json({id:'mock'})
  }

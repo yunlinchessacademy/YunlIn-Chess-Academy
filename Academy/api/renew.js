@@ -9,10 +9,14 @@ async function send(j,c,d,g,id){
  const r=await fetch(email?'https://api.resend.com/emails':'https://api.line.me/v2/bot/message/push',{method:'POST',signal:AbortSignal.timeout(5500),headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json',[email?'Idempotency-Key':'X-Line-Retry-Key']:id},body:JSON.stringify(email?{from:env.ACADEMY_FROM,to:[c.email],subject:'Yunlin Chess Academy · 雲林西洋棋學院',text}:{to:d.lineId,messages:[{type:'text',text}]})})
  return r.ok?'Accepted':'Check provider '+r.status
 }
+function permitted18(s,c,j){
+ const x=require('../studio/access18').resolve(s.access18,c.id,c.group)
+ return (j.channel!=='line'||x.line==='on')&&(j.i===5?x.reports:x.payments)==='on'
+}
 async function processOne(sid){
  let s=await db(null,'get',{sid}),c=s.children[0]
  if(!c||s.locked)return false
- let d=ownDoc(s,c),g={...defaults,...s.settings},j=jobs(c,d,g,s.now)[0]
+ let d=ownDoc(s,c),g={...defaults,...s.settings},j=jobs(c,d,g,s.now).find(item=>permitted18(s,c,item))
  if(!j)return false
  const id=randomUUID()
  d.sent=[{key:j.key,at:s.now,id,status:'Pending verification'},...(d.sent||[])].slice(0,80)
@@ -21,7 +25,7 @@ async function processOne(sid){
  if(!child)return false
  let record=current.doc.sent?.find(x=>x.id===id)
  if(!record)return false
- let valid=!current.locked&&current.register===s.register&&current.config===s.config&&child.rev===c.rev+1&&child.uid===c.uid&&child.email===c.email
+ let valid=permitted18(current,child,j)&&!current.locked&&current.register===s.register&&current.config===s.config&&child.rev===c.rev+1&&child.uid===c.uid&&child.email===c.email
  if(valid){
  const desk=await require('../studio/desk').store(null)
  const app=desk.data.apps[c.uid]

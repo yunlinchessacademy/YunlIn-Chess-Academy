@@ -28,6 +28,7 @@ function allowed(c,channel){
 function audience(s,d,channel,ids){
  let list=[],seen=new Set()
  for(const c of s.children){
+ if(channel==="line"&&require("./access18").resolve(d.access18,c.id,c.group).line!=="on")continue
  if(!d.apps[c.uid]?.profile?.notices||!ids.includes(c.id)||!allowed(c,channel)||d.apps[c.uid]?.state!=='approved'||d.apps[c.uid].email!==c.email.toLowerCase())continue
  const key=channel==='email'?c.email:c.meta.lineId
  if(!seen.has(key)){seen.add(key);list.push({sid:c.id,uid:c.uid,dest:key})}
@@ -104,6 +105,7 @@ async function handle(token,q){
  }
  await save();await prompt(batch);return {ok:true}
  }
+ if(['access18','save18'].includes(q.op))return require('./access18').manage(x,q,token)
  if(q.op==='home'){
  if(admin){
  const s=await db(token,'get')
@@ -115,14 +117,19 @@ async function handle(token,q){
  let children=[]
  if(app?.state==='approved'){
  const s=await db(token,'get')
- children=s.children.filter(c=>c.uid===id).map(c=>({name:c.name,summary:c.summary,until:c.until13,start:c.start13,studio:c.rules13?.studio!=='Block',active:c.active,mode:c.mode,linked:c.meta?.guardian===id&&!!c.meta.lineId}))
+ children=s.children.filter(c=>c.uid===id).map(c=>{
+ const a18=require('./access18').resolve(d.access18,c.id,c.group)
+ for(const key of ['Lesson','Homework','Exercise','engine','online','events'])if(c.rules13?.[key]==='Block')a18[key]='hidden'
+ return {sid:c.id,a18,name:c.name,summary:a18.payments==='on'?c.summary:undefined,until:a18.payments==='on'?c.until13:undefined,start:c.start13,studio:c.rules13?.studio!=='Block',active:c.active,mode:c.mode,linked:a18.line==='on'&&c.meta?.guardian===id&&!!c.meta.lineId}
+ })
+ for(const key of ['engine','online','events'])if(children.some(c=>c.active&&c.a18[key]!=='on'))for(const c of children)if(c.a18[key]==='on')c.a18[key]='hidden'
  }
  const form={...current(d)}
  if(!app){const office=require('./office'),c=office.config(d)
  form.mode=office.gate(d,x.email)==='Closed'?'Closed':await office.effective(d)
  form.open=!['Waiting','Closed'].includes(form.mode)
  form.noticeEn=c.en;form.noticeZh=c.zh}
- return {schedule17:children.some(c=>c.active&&c.studio)?d.settings?.schedule17||'':'',app,email:x.email,children,form,signed:receipt(d,app)}
+ return {schedule17:children.some(c=>c.active&&c.studio&&c.a18.schedule==="on")?d.settings?.schedule17||'':'',app,email:x.email,children,form,signed:receipt(d,app)}
  }
  if(q.op==='apply'){
  require12(!admin&&(!a||a.email!==x.email||a.state==='more'),'Already submitted. Refresh your dashboard.')

@@ -32,6 +32,7 @@ async function access(){
  })
 }
 async function clear12(){
+ try{sessionStorage.removeItem("focus18")}catch{}
  memory12=null;localStorage.removeItem(marker12);sessionStorage.removeItem('yca')
  await locked12(()=>cookie12({op:'clear'})).catch(()=>{})
 }

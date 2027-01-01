@@ -47,16 +47,16 @@ async function boot(k=''){
  if(!list.length){screen.replaceChildren();el(screen,'p','No active student. Please check your Academy membership.');if(!demo)link(screen,'My dashboard','/desk.html');return}
  student=list[0]
  if(list.length===1&&h.p){accept(h);return go(k,false)}
- if(list.length>1&&!demo){screen.replaceChildren();el(screen,'h1',T('Choose a student','選擇學生'));for(const id of list)btn(screen,h.profiles[id],()=>choose(id,k));return}
+ if(list.length>1&&!demo){const sid=sessionStorage.getItem('focus18');if(list.includes(sid))return choose(sid,k);screen.replaceChildren();el(screen,'h1',T('Choose a student','選擇學生'));for(const id of list)btn(screen,h.profiles[id],()=>choose(id,k));return}
  await choose(student,k)
 }
-async function choose(id,k){let h=await api('list',{student:id});student=id;accept(h);return go(k,false)}
+async function choose(id,k){if(!demo)sessionStorage.setItem('focus18',id);let h=await api('list',{student:id});student=id;accept(h);return go(k,false)}
 function clean(){
  clearTimeout(timer);seq++;screen.replaceChildren();menu.replaceChildren();notice('');window.scrollTo?.(0,0)
  document.body.className=focus&&L.ids.includes(current)?'focus':''
  if(!coach&&hub.profiles)select(menu,Object.entries(hub.profiles),student,id=>choose(id,''),'Student')
  if(!coach||preview){
- btn(menu,T('Courses','課程'),()=>go(''));btn(menu,T('Awards','成就'),awards)
+ btn(menu,T('Courses','課程'),()=>go(''));if(!hub.a18||hub.a18.awards==='on')btn(menu,T('Awards','成就'),awards)
  btn(menu,zh?'English':'繁體中文',()=>{zh=!zh;return go(current,false)})
  }
  if(coach)btn(menu,preview?'Exit preview':'Student view',()=>{preview=!preview;p=L.blank();return go('')},'gold')
@@ -99,7 +99,7 @@ function home(){
  let a=seqFor(c),b=btn(g,'',()=>go(c),'tile'),r=row(b);stamp(r,c);const text=div(r,'');el(text,'small',T('COURSE ','課程 ')+L.pad(index(c)+1));el(text,'h2',label(c));bar(b,T('Exercises','練習'),completed(a),a.length)
  }
 }
-function awards(){current='';clean();if(!demo&&!coach&&location.hash!=='#awards')history.pushState(null,'','/learn#awards');if(!preview&&!hub.allowed)return go('')
+function awards(){if(hub.a18&&hub.a18.awards!=='on')return go('');current='';clean();if(!demo&&!coach&&location.hash!=='#awards')history.pushState(null,'','/learn#awards');if(!preview&&!hub.allowed)return go('')
  el(screen,'h1',T('My achievements','我的成就'));const g=div(screen,'grid')
  for(const c of courses()){let a=seqFor(c),d=panel(g);stamp(d,c);el(d,'h2',label(c));bar(d,T('Course','課程'),completed(a),a.length);for(const l of L.sorted(cfg,c)){let z=a.filter(i=>L.lesson(i)===l);if(z.length&&completed(z)===z.length)el(d,'p','✓ '+label(l))}}
 }

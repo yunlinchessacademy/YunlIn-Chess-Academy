@@ -51,3 +51,4 @@ for(const file of fs.readdirSync('dist').filter(s=>s.endsWith('.html'))){
 }
 execFileSync(process.execPath,['tests/traffic17.cjs'],{stdio:'inherit',env:{}})
 console.log('17 · My Academy and versioned public assets ready')
+execFileSync(process.execPath,['tests/access18.cjs'],{stdio:'inherit',env:{}})

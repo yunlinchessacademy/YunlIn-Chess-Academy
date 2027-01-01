@@ -29,6 +29,7 @@ async function run(fn){
 }
 async function load(message=''){
  state=await api('home')
+ if(typeof sessionStorage!=='undefined'&&sessionStorage.removeItem)sessionStorage.removeItem('focus18')
  if(state.admin)admin();else member()
  note(message)
 }
@@ -97,6 +98,11 @@ function proof(r,p){
  return '<details><summary>'+t('Accepted agreements','已同意條款')+' · v'+r.version+' · '+e(r.display)+' · '+e(time(r.at))+'</summary>'+f.rules.map(u=>'<article><b>✓ '+e(r.display==='zh'?u.zh:u.en)+'</b><p>'+e(r.display==='zh'?u.chinese:u.english)+'</p></article>').join('')+f.questions.map((u,i)=>'<p>'+e(u.en)+' · '+e(p?.answers?.[i])+'</p>').join('')+'</details>'
 }
 
+function tile18(a,k,html,title){
+ if(a?.[k]==='hidden')return ''
+ if(a?.[k]==='locked')return '<span class="btn" aria-disabled="true">🔒 '+e(title)+'</span>'
+ return html
+}
 function academy17(){
  const active=state.children.filter(c=>c.active&&c.studio!==false)
  if(!active.length)return ''
@@ -109,9 +115,18 @@ function academy17(){
  ['/classroom.html#progress','My progress','我的進度','Review classroom results','查看課堂成果','M3 21h18 M6 17v-5 M12 17V8 M18 17V3'],
  ['/learn#awards','Achievements','我的成就','Completed Learn lessons','已完成的學棋課程','M6 3h12v6a6 6 0 0 1-12 0z M6 5H2q0 7 5 7 M18 5h4q0 7-5 7 M12 15v6 M7 21h10']
  ]
- return '<div class="tiles17">'+cards.map(([url,en,cn,sub,zhSub,path])=>'<a href="'+url+'"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg><b>'+t(en,cn)+'</b><span>'+t(sub,zhSub)+'</span></a>').join('')+'</div><section class="dates17"><h2>'+t('Academy schedule','學院課表')+'</h2><div>'+e(state.schedule17||t('Ask your coach for the next class time.','請向教練確認下次上課時間。'))+'</div></section>'
+ const keys=['learn','Lesson','Homework','Exercise','engine','progress','awards','online','events','ai']
+ cards[4][1]='Stockfish';cards[4][2]='電腦對弈';cards[4][3]='Practice against the engine';cards[4][4]='與電腦練習'
+ cards.push(['/chess.html#live','Member game','會員對戰','Play a friend','和朋友下棋',cards[4][5]],['/chess.html#live','Tournaments','比賽','Club standings','排名',cards[6][5]],['/chess.html','AI Coach','AI 教練','Board coaching tools','棋盤指導',cards[1][5]])
+ return active.map(c=>{
+ const a=c.a18
+ const links=cards.map(([url,en,cn,sub,zhSub,path],i)=>tile18(a,keys[i],'<a href="'+url+'"' +(c.sid?' data-sid="'+e(c.sid)+'"':'')+'><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg><b>'+t(en,cn)+'</b><span>'+t(sub,zhSub)+'</span></a>',t(en,cn))).join('')
+ return (active.length>1?'<h2>'+e(c.name)+'</h2>':'')+'<div class="tiles17">'+links+'</div>'+tile18(a,'schedule','<section class="dates17"><h2>'+t('Academy schedule','學院課表')+'</h2><div>'+e(state.schedule17||t('Ask your coach for the next class time.','請向教練確認下次上課時間。'))+'</div></section>',t('Schedule','課表'))
+ }).join('')
+
 }
 
+document.addEventListener('click',ev=>{let id=ev.target.closest?.('[data-sid]')?.dataset.sid;if(id)sessionStorage.setItem('focus18',id)})
 function member(){
  const a=state.app,p=a?.profile||{}
  document.documentElement?.setAttribute?.('lang',zh?'zh-Hant':'en')
@@ -122,19 +137,21 @@ function member(){
  if(a.state==='approved'){
  document.title=t('My Academy','我的學院')+' · Yunlin Chess Academy'
  html='<section class="hero"><small>YUNLIN CHESS ACADEMY</small><h1>'+t('My Academy','我的學院')+'</h1>'+e(state.email)+'</section>'+academy17()+
- '<div class="row">'+link(t('My membership · LINE & reports','我的會籍、LINE 與報告'),'/family.html')+link(t('My profile & history','個人資料與紀錄'),'/#account12')+'</div><h2 class="membership17">'+t('Membership','會籍')+'</h2>'
+ '<div class="row">'+link(t('My profile & history','個人資料與紀錄'),'/#account12')+'</div><h2 class="membership17">'+t('Family','家庭')+'</h2>'
  }else html+=proof(state.signed,p)
  if(a.state==='approved'){
  if(!state.children.length)html+='<section>'+t('Ask the coach to link your student record or check a suspension.','請教練連結學生資料或確認是否暫停使用。')+'</section>'
  for(const c of state.children){
  let m=c.summary||{}
+ const gate=(key,label)=>tile18(c.a18,key,link(label,'/family.html'),label)
+ if(!c.a18||['payments','reports','line'].some(k=>c.a18[k]!=='hidden'))html+='<section><h2>'+e(c.name)+'</h2><div class="row">'+gate('payments',t('Membership & payments','會籍及繳費'))+gate('reports',t('Learning reports','學習報告'))+gate('line','LINE')+'</div></section>'
  if(!c.active){
  const today13=new Date(Date.now()+28800000).toISOString().slice(0,10)
  const reason=c.mode==='Paused'?t('Membership paused','會籍已暫停'):c.start>today13?t('Starts on ','開始日期 ')+c.start:c.mode==='Limited'?t('Learning access paused','學習權限暫停'):m.due>0?t('Payment due','尚待付款'):t('Membership expired or inactive','會籍已到期或尚未啟用')
- html+='<section><h2>'+e(c.name)+' · '+e(reason)+'</h2><p>'+t('You are signed in. Your progress is saved. Contact the coach to renew or check your payment.','您已登入，學習進度已保留。請聯絡教練續課或確認付款。')+'</p>'+link(t('Renew or contact coach','續課或聯絡教練'),'/family.html')+' '+link(t('My account','我的帳戶'),'/#account12')+'</section>'
+ html+='<section><h2>'+e(c.name)+' · '+e(reason)+'</h2><p>'+t('You are signed in. Your progress is saved. Contact the coach to renew or check your payment.','您已登入，學習進度已保留。請聯絡教練續課或確認付款。')+'</p>'+link(t('Contact coach','聯絡教練'),'/contact.html')+' '+link(t('My account','我的帳戶'),'/#account12')+'</section>'
  }
 
- html+='<section><span class="tag">'+(c.active?t('Active','有效'):c.mode==='Paused'?t('Paused','已暫停'):c.mode==='Limited'?t('Limited access','有限權限'):m.due>0?t('Payment pending','待付款'):m.left<=0?t('Renewal needed','請續課'):t('Check expiry with coach','請教練確認期限'))+'</span><h2>'+e(c.name)+'</h2><div class="grid"><article>'+t('Classes remaining','剩餘堂數')+'<h2>'+e(m.left)+'</h2></article><article>'+t('Balance due','待付金額')+'<h2>NT$ '+e(m.due)+'</h2></article><article>LINE<h2>'+(c.linked?t('Linked','已連結'):t('Link in Family','請至家庭專區連結'))+'</h2></article></div></section>'
+ if(c.summary)html+='<section><span class="tag">'+(c.active?t('Active','有效'):c.mode==='Paused'?t('Paused','已暫停'):c.mode==='Limited'?t('Limited access','有限權限'):m.due>0?t('Payment pending','待付款'):m.left<=0?t('Renewal needed','請續課'):t('Check expiry with coach','請教練確認期限'))+'</span><h2>'+e(c.name)+'</h2><div class="grid"><article>'+t('Classes remaining','剩餘堂數')+'<h2>'+e(m.left)+'</h2></article><article>'+t('Balance due','待付金額')+'<h2>NT$ '+e(m.due)+'</h2></article></div></section>'
  }
  html+='<section><h2>'+t('Family permissions','家庭授權')+'</h2>'+tick(t('Allow AI-assisted practice','同意 AI 輔助學習'),'ai',p.ai)+tick(t('Receive Academy announcements through my selected family channels','透過已選擇的管道接收學院通知'),'notices',p.notices)+btn(t('Save permissions','儲存授權'),'consent')+'</section>'
  html+=proof(state.signed,p)
@@ -146,7 +163,7 @@ function member(){
 const apps=()=>Object.entries(state.apps).sort((a,b)=>b[1].at.localeCompare(a[1].at))
 function admin(){
  const pending=apps().filter(([,a])=>a.state==='pending').length
- tabs.innerHTML=link('← Manage academy','/coach.html')+['Applications','Rules','Messages','History','Settings'].map(k=>btn(k+(k==='Applications'?' · '+pending:''),'tab:'+k,k===tab?'on':'')).join('')+link('Family access','/coach.html#14')+link('Reminders','/family.html#options')+link('Registration & forms','/coach.html#22')
+ tabs.innerHTML=link('← Manage academy','/coach.html')+link('Academy Access','/access18.html')+['Applications','Rules','Messages','History','Settings'].map(k=>btn(k+(k==='Applications'?' · '+pending:''),'tab:'+k,k===tab?'on':'')).join('')+link('Family access','/coach.html#14')+link('Reminders','/family.html#options')+link('Registration & forms','/coach.html#22')
  if(tab==='Applications'){
  page.innerHTML='<h1>Users &amp; registrations</h1><section class="row">'+btn('Review · '+pending,'filter13:pending')+btn('Unverified · '+state.waiting.filter(w=>!w.confirmed).length,'filter13:unverified')+btn('Incomplete · '+state.waiting.filter(w=>w.confirmed).length,'filter13:incomplete')+btn('Failed messages · '+state.queue.filter(j=>j.state==='failed').length,'tab:History')+link('Manage memberships','/coach.html#1')+link('Authenticator','/#security6')+'</section><div class="grid">'+field('Find a family','filter','',false,'search')+sel('Status','status',[['','All'],...Object.keys(labels).map(k=>[k,labels[k][0]]),['new','New · last 7 days'],['unverified','Awaiting email'],['incomplete','Verified · incomplete'],['unlinked','Unlinked'],['active','Active'],['payment','Balance due'],['soon','Expiring · 1–2 classes'],['expired','No credits']])+'</div><div id="waiting"></div><div id="rows"></div>'
  $('filter').oninput=$('status').onchange=rows;rows()

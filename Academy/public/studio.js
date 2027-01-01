@@ -1,5 +1,5 @@
 'use strict'
-let profile,clockStamp=0,clockRefs=[],pageEpoch=0
+let profile=typeof sessionStorage!=="undefined"?sessionStorage.getItem("focus18")||undefined:undefined,clockStamp=0,clockRefs=[],pageEpoch=0
 let data,page='free',lesson=null,art=[],anchor='',inkColor='green',tool='move',pending=false,locked=false,url='',match='',stamp='',feedback='',watch='',last=0
 const say=s=>el('notice').textContent=s, panel=el('panel'),sim=window.simRun
 const colors={green:'#029552',blue:'#1267ed',red:'#de252c',gold:'#ffae09'}
@@ -90,7 +90,8 @@ async function update(action='sync',args={}){
  feedback=result.pass?tr('✓ Correct!','✓ 答對了！'):tr('Try again','再試一次')
  result=await transport({action:'sync'})
  }
- const prev=data,first=!data,changed=first||data.serial!==result.serial||data.admin!==result.admin
+ if(data?.perm?.engine&&!result.perm.engine){release();el('mode').value='both'}
+ const prev=data,first=!data,changed=first||JSON.stringify(data.a18)!==JSON.stringify(result.a18)||data.serial!==result.serial||data.admin!==result.admin
  if(!result.teaching)throw Error('Studio 8 needs the matching Academy/api/studio.js and Academy/studio/core.js')
  errors17=retryAt17=0;data=result;profile=result.student;last=Date.now();pending=false
  if(!data.admin&&data.room?.joined&&!data.room.paused&&page!=='live')return openPage('live')
@@ -116,14 +117,24 @@ async function update(action='sync',args={}){
 }
 function paint(full){
  const {admin,config:c,perm,room:r}=data
+ if(el('learn18'))el('learn18').hidden=!!data.a18&&data.a18.learn!=='on'
+ if(data.a18){
+ const a=data.a18
+ if(page==='live'&&a.online!=='on'||page==='study'&&(a.Lesson!=='on'||a.Exercise!=='on')||page==='free'&&a.ai!=='on'&&a.engine!=='on'){
+ const dest=a.engine==='on'||a.ai==='on'?'free':a.online==='on'?'live':a.Lesson==='on'&&a.Exercise==='on'?'study':null
+ if(!dest){el('studio').hidden=el('bar').hidden=true;return}
+ return openPage(dest)
+ }
+ }
  let bar=el('bar');bar.replaceChildren()
  for(let [key,title] of Object.entries({free:tr('Practice','自由練習'),live:tr('Member game','會員對戰'),study:tr('Lessons','課程'),coach:tr('Coach','教練')})){
  if(!admin&&r?.joined&&!r.paused&&key!=='live')continue
+ if(data.a18&&(key==='live'&&data.a18.online!=='on'||key==='study'&&(data.a18.Lesson!=='on'||data.a18.Exercise!=='on')||key==='free'&&data.a18.engine!=='on'&&data.a18.ai!=='on'))continue
  if(key==='coach'&&!admin||key==='free'&&!admin&&c.mode==='class')continue
  btn(bar,title,()=>openPage(key),page===key?'on':'')
  }
  if(data.profiles&&Object.keys(data.profiles).length&&['free','study'].includes(page)){
- let picker=select(bar,data.profiles,profile,v=>{if(pending){picker.value=profile;return}profile=v;release();lesson=null;locked=false;feedback='';el('mode').value='both';reset(new Chess());panel.replaceChildren();update('sync').then(()=>{if(data)paint(true)})})
+ let picker=select(bar,data.profiles,profile,v=>{if(pending){picker.value=profile;return}profile=v;sessionStorage.setItem('focus18',v);release();lesson=null;locked=false;feedback='';el('mode').value='both';reset(new Chess());panel.replaceChildren();update('sync').then(()=>{if(data)paint(true)})})
  picker.setAttribute('aria-label','Student');picker.style.width='auto'
  }
  let paused=!perm.engine&&!perm.study&&!perm.online
@@ -131,7 +142,7 @@ function paint(full){
  if(paused&&!admin)bar.replaceChildren()
  if(sim)window.simSeats(bar)
  if(!r&&page==='live'&&match&&!data.history.some(i=>i.id===match)){match=stamp='';reset(new Chess())}
- say([paused?tr('Studio paused','教室暫停'):'',zh?c.noteZh||c.note:c.note||c.noteZh,page==='free'&&!perm.engine?tr('Stockfish paused · practice board only','引擎暫停 · 自由練習'):'',r&&page!=='live'?tr('Return to Member game','返回會員對戰'):''].filter(Boolean).join(' · '))
+ say([paused?tr('Studio paused','教室暫停'):'',zh?c.noteZh||c.note:c.note||c.noteZh,page==='free'&&!perm.engine&&(!data.a18||data.a18.engine==='on')?tr('Stockfish paused · practice board only','引擎暫停 · 自由練習'):'',r&&page!=='live'?tr('Return to Member game','返回會員對戰'):''].filter(Boolean).join(' · '))
  if(full){panel.replaceChildren()
  if(page==='coach')coachPanel()
  if(page==='free'){practice8(panel);if(typeof archive9==='function')archive9(panel)}
@@ -194,7 +205,7 @@ function studyPanel(){
  if(b)btn(panel,tr('Load classroom board','載入示範棋盤'),()=>{openPage('study');reset(new Chess(b.fen));art=b.art.slice();render();feedback=b.note;render()},'gold')
  if(data.lessons.length){
  let tasks=data.lessons.filter(l=>l.goal!=='study')
- if(tasks.length){
+ if(tasks.length&&(!data.a18||data.a18.progress==='on')){
  let count=tasks.filter(l=>l.score?.passed).length
  node('strong',panel,tr('Solved ','已完成 ')+count+' / '+tasks.length)
  let bar=node('progress',panel);bar.max=tasks.length;bar.value=count;bar.style.width='100%'

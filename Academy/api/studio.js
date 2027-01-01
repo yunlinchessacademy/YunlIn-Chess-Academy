@@ -31,7 +31,7 @@ module.exports=async function handler(req,res){
  if(q?.action==='ask'&&!aiReady)return error(503,'Connect the AI provider in Vercel first.')
  if(!q||typeof q.action!=='string'||JSON.stringify(q).length>(q.action==='class10'&&q.op==='save'?50000:16000))return error(400,'Request too large')
  async function rpc(body){
-  const r=await fetch(base.replace(/\/$/,'')+'/rest/v1/rpc/yca_studio_bridge',{method:'POST',headers:{apikey,Authorization,'Content-Type':'application/json'},body:JSON.stringify({secret_key,...body}),signal:AbortSignal.timeout(Math.max(1,Math.min(8000,deadline-Date.now())))})
+  const r=await fetch(base.replace(/\/$/,'')+'/rest/v1/rpc/yca18_studio_bridge',{method:'POST',headers:{apikey,Authorization,'Content-Type':'application/json'},body:JSON.stringify({secret_key,...body}),signal:AbortSignal.timeout(Math.max(1,Math.min(8000,deadline-Date.now())))})
   if(!r.ok){let msg=(await r.json().catch(()=>({}))).message
    if(['Active membership required','Member sign-in required'].includes(msg)||r.status===401)throw Error('access')
    throw Error('setup')}
@@ -44,6 +44,9 @@ module.exports=async function handler(req,res){
    const ctx=await rpc({})
    if(ctx.version!==7)return error(503,'Run Studio 7 database setup first.')
    if(!ctx.admin&&ctx.profiles?.[ctx.me]&&!ctx.rules13&&process.env.VERCEL_ENV==='production')return error(503,'Ask the coach to verify database version 13.')
+   const gate=require('../studio/access18')
+   let a18
+   try{a18=gate.policy(ctx,q)}catch(e){return error(403,e.safe?e.message:'Access denied')}
    if(q.action==='ask'&&!ctx.admin){
     const account=await require('../studio/desk').store(Authorization)
     const a=account.data.apps[account.who]
@@ -55,7 +58,7 @@ module.exports=async function handler(req,res){
     ctx.daily9=extra.doc.limits?.daily??extra.settings.daily
    }
    let result
-   try{result=run(ctx,q)}catch(e){return error(409,e.name==='Error'?e.message:'Invalid request')}
+   try{result=gate.filter(run(ctx,q),a18,q)}catch(e){return error(409,e.name==='Error'?e.message:'Invalid request')}
    if(result.engine){
     if(q.delivery==='segment8'){
      if(q.part!==0&&q.part!==1)return error(400,'Bad segment')

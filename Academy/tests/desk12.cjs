@@ -11,7 +11,7 @@ global.fetch=async(url,o)=>{
  if(body.replacement){if(body.expected!==rev)return Response.json({saved:false});rev++;data=body.replacement;return Response.json({saved:true})}
  return Response.json({data,who,rev,admin:token===a,email:who+'@test.com',verified:[]})
  }
- if(url.endsWith('/yca_nine'))return Response.json({admin:token===a,children,register:1})
+ if(url.endsWith('/yca18_nine'))return Response.json({admin:token===a,children,register:1})
  if(url.endsWith('/message/push')){assert.equal(body.to,'privateId');sends++;return Response.json({})}
  throw Error('Unexpected request')
 }
@@ -32,6 +32,8 @@ async function main(){
  const home=await handle(p,{op:'home'})
  assert.equal(home.schedule17,'Friday at 4 pm')
  assert.equal(home.children.length,2);assert(!JSON.stringify(home).includes('privateId'))
+ await assert.rejects(handle(p,{op:"save18",scope:"global",rev:0}));await assert.rejects(handle(p,{op:"access18"}))
+ const req18={op:"save18",scope:"students",ids:["one"],rev:0,rules:{schedule:{mode:"hidden"}}};assert.equal((await handle(a,req18)).kids[0].effective.schedule,"hidden");await assert.rejects(handle(a,req18));await handle(a,{...req18,rev:1,reset:true})
  await handle(p,{op:'consent',revision:2,ai:false,notices:false})
  const q={op:'preview',channel:'line',ids:['one','two','three'],subject:'Hi',text:'Meet'}
  await assert.rejects(handle(p,q))

@@ -21,7 +21,7 @@ function config(d){
 async function effective(d){const mode=gate(d);return mode!=='Closed'&&await capacity(d)<=0?'Waiting':mode}
 function gate(d,addr,date=today()){
  const c=config(d)
- if(d.form?.open===false||c.mode==='Closed')return 'Closed'
+ if(d.access18?.registrationOff||d.form?.open===false||c.mode==='Closed')return 'Closed'
  if(c.mode==='Scheduled'&&(date<c.start||date>c.end))return 'Closed'
  if(c.mode==='Invite'&&addr!==undefined&&!c.invites.split('\n').includes(addr.toLowerCase()))return 'Closed'
  return c.mode
@@ -51,7 +51,7 @@ function settings(x,b){
 }
 const states=['New','In progress','Waiting','Proposed','Confirmed','Completed','Resolved','Archived']
 async function rpc(token,op,payload={}){
- const r=await fetch(env.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/rpc/yca_office14',{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,...(token?{Authorization:token}:{}),'Content-Type':'application/json'},body:JSON.stringify({secret_key:env.STUDIO_KEY,op,payload}),signal:AbortSignal.timeout(8000)})
+ const r=await fetch(env.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/rpc/yca18_office14',{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,...(token?{Authorization:token}:{}),'Content-Type':'application/json'},body:JSON.stringify({secret_key:env.STUDIO_KEY,op,payload}),signal:AbortSignal.timeout(8000)})
  valid(r.ok,'Could not save or load. Check Version 14 SQL, request limits or refresh. 請稍後重試。')
  return r.json()
 }

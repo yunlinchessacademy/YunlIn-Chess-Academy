@@ -8,9 +8,9 @@ let saved=true,calls=[],success=true
 global.fetch=async (url,q)=>{
  const b=JSON.parse(q.body);calls.push([url,b])
  if(url.endsWith('/yca_desk12'))return {ok:true,json:()=>b.replacement?{saved:true}:x}
- if(url.endsWith('/yca_nine'))return {ok:true,json:()=>({children:[{active:true,group:'A'}]})}
+ if(url.endsWith('/yca18_nine'))return {ok:true,json:()=>({children:[{active:true,group:'A'}]})}
  if(b.op==='config')return {ok:true,json:()=>x}
- if(url.endsWith('/yca_office14'))return {ok:true,json:()=>b.op==='list'?[]:{saved}}
+ if(url.endsWith('/yca18_office14'))return {ok:true,json:()=>b.op==='list'?[]:{saved}}
  assert.match(url,/^https:\/\/api\.(resend\.com|line\.me)\//)
  return {ok:success,status:403}
 }

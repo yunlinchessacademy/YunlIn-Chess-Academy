@@ -52,7 +52,7 @@ function board(x){
 async function db(token,op,payload={}){
  const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:apikey,STUDIO_KEY:secret_key}=process.env
  need(url&&apikey&&secret_key,'Check the Academy server settings')
- const r=await fetch(url+'/rest/v1/rpc/yca_nine',{method:'POST',headers:{apikey,...(token?{Authorization:token}:{}),'Content-Type':'application/json'},body:JSON.stringify({op,payload,secret_key}),signal:AbortSignal.timeout(9000)})
+ const r=await fetch(url+'/rest/v1/rpc/yca18_nine',{method:'POST',headers:{apikey,...(token?{Authorization:token}:{}),'Content-Type':'application/json'},body:JSON.stringify({op,payload,secret_key}),signal:AbortSignal.timeout(9000)})
  need(r.ok,r.status===401?'Sign in again':'Check the Version 9 SQL installation and account permissions')
  return r.json()
 }
@@ -81,6 +81,34 @@ async function operate(token,q){
  const c=sid?s.children[0]:null
  need(!sid||c&&c.id===sid,'This profile is unavailable')
  let d=c?ownDoc(s,c):s.settings,g={...defaults,...s.settings},out={},a=q.action
+ if(!s.admin){
+ const access=k=>require('./access18').resolve(s.access18,k.id,k.group)
+ if(!c&&a==='get'){
+ const result=state(s,c,d)
+ result.children=result.children.flatMap(k=>{
+ const x=access(k)
+ if(![x.line,x.payments,x.reports].includes('on'))return []
+ if(x.payments!=='on')delete k.left
+ return [k]
+ })
+ return result
+ }
+ if(c){
+ const x=access(c)
+ if(a==='get'){
+ const r=state(s,c,d)
+ if(x.payments!=='on'){delete r.summary;delete r.price;delete r.reply}
+ if(x.line!=='on'){delete r.linked;r.channel=r.channel==='both'?'email':r.channel==='line'?'off':r.channel}
+ if(x.reports!=='on')r.reports=[]
+ if(s.access18?.pause)need(false,'Academy paused')
+ r.a18=x
+ return r
+ }
+ if(a==='reply')need(x.payments==='on','Renewals paused')
+ if(a==='pair'||a==='prefs'&&['line','both'].includes(q.channel))need(x.line==='on','LINE paused')
+ if(s.access18?.pause)need(false,'Academy paused')
+ }
+ }
  if(a==='get')return state(s,c,d)
  if(!c){
  need(s.admin&&s.config===q.rev,'Reload the settings')

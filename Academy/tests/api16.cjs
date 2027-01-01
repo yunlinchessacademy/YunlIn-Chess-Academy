@@ -2,13 +2,13 @@ const assert=require('node:assert/strict'),handler=require('../api/studio'),P=re
 process.env.STUDIO_KEY='d'.repeat(64);process.env.SUPABASE_URL='https://localtest.supabase.co';process.env.SUPABASE_PUBLISHABLE_KEY='sb_publishable_test';process.env.VERCEL_ENV='production'
 let rev=0,state={legacy:'retained',config:{enabled:true}},conflict=true
 global.fetch=async(url,options)=>{
- assert(url.endsWith('/rest/v1/rpc/yca_studio_bridge'))
+ assert(url.endsWith('/rest/v1/rpc/yca18_studio_bridge'))
  const q=JSON.parse(options.body),me=options.headers.Authorization.slice(7)
  if(q.replacement){
   if(conflict){conflict=false;rev++;return {ok:true,json:async()=>({saved:false})}}
   assert.equal(q.expected,rev);rev++;state=q.replacement;return {ok:true,json:async()=>({saved:true})}
  }
- return {ok:true,json:async()=>({version:7,me,admin:me==='coach',state:structuredClone(state),rev,profiles:{family:{ada:'Ada',ben:'Ben'}},roster:{family:'Test'},rules13:{}})}
+ return {ok:true,json:async()=>({version:7,access18:{},me,admin:me==='coach',state:structuredClone(state),rev,profiles:{family:{ada:'Ada',ben:'Ben'}},roster:{family:'Test'},rules13:{}})}
 }
 async function send(token,op,body={},status=200){
  let code,result

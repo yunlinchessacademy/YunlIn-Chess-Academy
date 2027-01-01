@@ -1,6 +1,6 @@
 'use strict'
 const by=k=>document.getElementById(k),view=by('view'),nav=by('nav'),status10=by('status')
-let cn=(()=>{try{return localStorage.ycalang==='zh'}catch{return false}})(),hub,profile10='',topic='',flip=false,selected='',paint=[],high=[],pending10=false,editor=null,step=0,piece='',tool='move',line=[],exercise,preview=null,game10,boardMap,files='abcdefgh',drag='',color='green',timer,dirty=false
+let cn=(()=>{try{return localStorage.ycalang==='zh'}catch{return false}})(),hub,profile10=typeof sessionStorage!=='undefined'?sessionStorage.getItem('focus18')||'':'',topic='',flip=false,selected='',paint=[],high=[],pending10=false,editor=null,step=0,piece='',tool='move',line=[],exercise,preview=null,game10,boardMap,files='abcdefgh',drag='',color='green',timer,dirty=false
 const T=(a,b)=>cn?b:a,esc10=x=>String(x??'').replace(/[&<>"']/g,v=>'&#'+v.charCodeAt(0)+';')
 const h=esc10, start10=new Chess().fen(), mate10='7k/8/5KQ1/8/8/8/8/8 w - - 0 1'
 const label10={Lesson:['Lessons','課程'],Exercise:['Exercises','練習'],Homework:['Homework','作業'],progress:['Progress','進度'],teacher:['Teacher desk','教師專區']}
@@ -55,23 +55,25 @@ async function refresh10(){
 }
 function menu10(){
  document.body.classList.remove('focus')
- nav.innerHTML=B(T('Home','首頁'),'home')+Object.entries(label10).filter(([k])=>k==='teacher'?hub.admin:hub.perm.study&&!hub.live&&hub.allowed?.[k]!==false).map(([k,a])=>B(T(...a),'tab:'+k,topic===k?'on':'')).join('')+link(T('Learn chess','西洋棋基礎冒險'),'/learn')+link(T('Chessboard','棋盤'),'/chess.html')+B('Aa','contrast')
+ nav.innerHTML=B(T('Home','首頁'),'home')+Object.entries(label10).filter(([k])=>k==='teacher'?hub.admin:hub.perm.study&&!hub.live&&hub.allowed?.[k]!==false).map(([k,a])=>B(T(...a),'tab:'+k,topic===k?'on':'')).join('')+(hub.a18&&hub.a18.learn!=='on'?'':link(T('Learn chess','西洋棋基礎冒險'),'/learn'))+(hub.a18&&hub.a18.engine!=='on'?'':link(T('Chessboard','棋盤'),'/chess.html'))+B('Aa','contrast')
 }
 function grade10(r){return r.best?[null,T('Guided','引導完成'),T('Self-corrected','自行修正'),T('Independent','獨立完成')][r.best]:T('In progress','進行中')}
 function home10(k=''){
  preview=null;exercise=null;editor=null;dirty=false;topic=k;clearInterval(timer);clear10();menu10()
+ if(k&&hub.allowed?.[k]===false){view.innerHTML=link(T('My Academy','我的學院'),'/desk.html');return}
  const a=hub.lessons
  if(!k){
   nav.innerHTML=(hub.admin?B('Teacher desk','tab:teacher','gold'):'')+B('Aa','contrast');let f=a.find(l=>l.live&&!l.locked)||a.find(l=>!l.locked&&l.progress.i<l.count)
   let cards=[['♞',T('Play','下棋'),'/chess.html'],...(!hub.live&&hub.perm.study?['Lesson','Exercise','Homework','progress'].filter(k=>hub.allowed?.[k]!==false).map((t,i)=>[['01','02','03','04'][i],T(...label10[t]),t]):[]),['✉',T('My messages','我的訊息'),'/#inbox11']]
+  if(hub.a18&&hub.a18.engine!=='on')cards.shift()
   view.innerHTML=(Object.keys(hub.profiles).length?'<select id="child" aria-label="Student">'+opts(hub.profiles,profile10)+'</select>':'')+
-  '<section class="hero"><div class="pill">'+T('Yunlin  /  Chess classroom','雲林  /  西洋棋教室')+'</div><h1>'+h(f?f.name:T('Your turn','輪到你了'))+'</h1>'+(f?B(f.live?T('Join class','加入課堂'):T('Continue','繼續'),'open:'+f.id,'gold'):link(T('Open board','開啟棋盤'),'/chess.html'))+'</section><div class="grid">'+cards.map(([i,n,t])=>'<a class="tile button" '+(t.startsWith('/')?'href="'+t+'"':'data-act="tab:'+t+'" href="#"')+'><b>'+i+'</b>'+n+'</a>').join('')+'</div>'+link(T('My library','我的棋盤'),'/chess.html#library')+' '+link(T('Family & reports','家庭與報告'),'/family.html')+' '+link(T('Original lessons','原有課程'),'/chess.html#study')
-  if(by('child'))by('child').onchange=()=>guard10(async()=>{profile10=by('child').value;await refresh10();home10()})
+  '<section class="hero"><div class="pill">'+T('Yunlin  /  Chess classroom','雲林  /  西洋棋教室')+'</div><h1>'+h(f?f.name:T('Your turn','輪到你了'))+'</h1>'+(f?B(f.live?T('Join class','加入課堂'):T('Continue','繼續'),'open:'+f.id,'gold'):link(T('My Academy','我的學院'),'/desk.html'))+'</section><div class="grid">'+cards.map(([i,n,t])=>'<a class="tile button" '+(t.startsWith('/')?'href="'+t+'"':'data-act="tab:'+t+'" href="#"')+'><b>'+i+'</b>'+n+'</a>').join('')+'</div>' + link(T('My Academy','我的學院'),'/desk.html')
+  if(by('child'))by('child').onchange=()=>guard10(async()=>{profile10=by('child').value;sessionStorage.setItem('focus18',profile10);await refresh10();home10()})
   return
  }
  if(k==='teacher')return teachers()
  const rows=a.filter(l=>k==='progress'||l.category===k)
- view.innerHTML='<h1>'+T(...label10[k])+'</h1><div class="grid">'+rows.map(l=>l.locked?'<button disabled class="tile">🔒 '+h(l.name)+'<small>'+T('Complete the previous activity first','請先完成前一課')+'</small></button>':'<button class="tile" data-act="open:'+l.id+'">'+mini(l.fen)+'<small>'+h([l.level,l.chapter].filter(Boolean).join(' · '))+'</small>'+h(l.name)+'<progress max="'+l.count+'" value="'+l.progress.i+'"></progress><small>'+l.progress.i+' / '+l.count+' · '+grade10(l.progress)+(l.due?' · '+new Date(l.due).toLocaleDateString():'')+'</small></button>').join('')+'</div>'+(!rows.length?'<p>'+T('No new activities here yet.','尚無新活動。')+'</p>':'')+link(T('Original lessons & homework','原有課程與作業'),'/chess.html#study')
+ view.innerHTML='<h1>'+T(...label10[k])+'</h1><div class="grid">'+rows.map(l=>l.locked?'<button disabled class="tile">🔒 '+h(l.name)+'<small>'+T('Complete the previous activity first','請先完成前一課')+'</small></button>':'<button class="tile" data-act="open:'+l.id+'">'+mini(l.fen)+'<small>'+h([l.level,l.chapter].filter(Boolean).join(' · '))+'</small>'+h(l.name)+'<progress max="'+l.count+'" value="'+l.progress.i+'"></progress><small>'+l.progress.i+' / '+l.count+' · '+grade10(l.progress)+(l.due?' · '+new Date(l.due).toLocaleDateString():'')+'</small></button>').join('')+'</div>'+(!rows.length?'<p>'+T('No new activities here yet.','尚無新活動。')+'</p>':'')+(!hub.a18||hub.a18.Lesson==='on'&&hub.a18.Exercise==='on'&&hub.a18.Homework==='on'?link(T('Original lessons & homework','原有課程與作業'),'/chess.html#study'):'')
 }
 async function stock10(fen){
  if(window.demoEngine)return window.demoEngine(fen)

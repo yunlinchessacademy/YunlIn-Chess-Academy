@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),F=require('../public/foundations-rule
 process.env.STUDIO_KEY='a'.repeat(64);process.env.SUPABASE_URL='https://test.supabase.co';process.env.SUPABASE_PUBLISHABLE_KEY='sb_publishable_test'
 let stored={},rev=0,conflict=true
 global.fetch=async(url,opt)=>{
- assert(url.endsWith('/rest/v1/rpc/yca_studio_bridge'))
+ assert(url.endsWith('/rest/v1/rpc/yca18_studio_bridge'))
  const q=JSON.parse(opt.body),token=opt.headers.Authorization,me=token.slice(7)
  assert.equal(q.secret_key,process.env.STUDIO_KEY)
  if(me==='blocked')return {ok:false,status:401,json:async()=>({message:'Member sign-in required'})}
@@ -12,7 +12,7 @@ global.fetch=async(url,opt)=>{
   if(q.expected!==rev)return {ok:true,json:async()=>({saved:false})}
   stored=structuredClone(q.replacement);rev++;return {ok:true,json:async()=>({saved:true})}
  }
- return {ok:true,json:async()=>({version:7,me,admin:me==='coach',state:structuredClone(stored),rev,profiles:{parent:{ada:'Ada',ben:'Ben'}},roster:{parent:'Family'},rules13:{}})}
+ return {ok:true,json:async()=>({version:7,access18:{},me,admin:me==='coach',state:structuredClone(stored),rev,profiles:{parent:{ada:'Ada',ben:'Ben'}},roster:{parent:'Family'},rules13:{}})}
 }
 async function call(token,op,args={}){
  let status=200,body
