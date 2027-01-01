@@ -22,6 +22,15 @@ function move(g,u){
  check(m&&(m.promotion||'')===u.slice(4),'Illegal move')
 }
 function run(ctx,q,now=Date.now()){
+ if(q.action==='foundations15'||q.action==='learn16'){
+  const {state:s,me,admin,roster}=ctx,student=q.student
+  const c={...defaults,...s.config},policy=ctx.rules13?.[student]||{},owner=me+'/'+student
+  const local=s.class10?.policy?.[owner]||{}
+  const live=(s.rooms||[]).some(r=>!r.result&&r.b&&(r.w===me||r.b===me)&&now-r.at<86400000)
+  const allowed=!!admin||!!(student&&Object.hasOwn(ctx.profiles?.[me]||{},student)&&Object.hasOwn(roster,me)&&c.enabled&&c.study&&s.plan?.exercise!==false&&c.mode!=='stop'&&hours(c,now)&&!live&&policy.studio!=='Block'&&policy.Exercise!=='Block'&&local.study!==false&&local.Exercise!==false)
+  if(q.action==='learn16')return require('../public/progress16').run(ctx,q,allowed)
+  return require('./foundations').runFoundation(ctx,q,{allowed})
+ }
  const {state:s,me,admin,roster}=ctx
  const profiles=ctx.profiles?.[me]||{}
  const student=q.student||Object.keys(profiles)[0]

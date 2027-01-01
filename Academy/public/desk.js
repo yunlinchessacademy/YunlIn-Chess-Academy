@@ -118,7 +118,7 @@ function member(){
  html+='<section><span class="tag">'+(c.active?t('Active','有效'):c.mode==='Paused'?t('Paused','已暫停'):c.mode==='Limited'?t('Limited access','有限權限'):m.due>0?t('Payment pending','待付款'):m.left<=0?t('Renewal needed','請續課'):t('Check expiry with coach','請教練確認期限'))+'</span><h2>'+e(c.name)+'</h2><div class="grid"><article>'+t('Classes remaining','剩餘堂數')+'<h2>'+e(m.left)+'</h2></article><article>'+t('Balance due','待付金額')+'<h2>NT$ '+e(m.due)+'</h2></article><article>LINE<h2>'+(c.linked?t('Linked','已連結'):t('Link in Family','請至家庭專區連結'))+'</h2></article></div></section>'
  }
  html+='<div class="row">'+link(t('Family, LINE & reports','家庭、LINE 與報告'),'/family.html')+link(t('My account & history','帳戶及紀錄'),'/#account12')
- if(state.children.some(c=>c.active&&c.studio!==false))html+=link(t('Play chess','下棋'),'/chess.html')+link(t('Lessons','課程'),'/classroom.html#lessons')+link(t('Exercises','練習'),'/classroom.html#exercises')+link(t('Homework','作業'),'/classroom.html#homework')+link(t('Progress','進度'),'/classroom.html#progress')
+ if(state.children.some(c=>c.active&&c.studio!==false))html+=link(t('Learn chess','西洋棋基礎冒險'),'/learn')+link(t('Play chess','下棋'),'/chess.html')+link(t('Lessons','課程'),'/classroom.html#lessons')+link(t('Exercises','練習'),'/classroom.html#exercises')+link(t('Homework','作業'),'/classroom.html#homework')+link(t('Progress','進度'),'/classroom.html#progress')
  html+='</div>'
  if(location.hash==='#access')html+='<section>'+t('If your account is active, ask your coach about the release date or restrictions for this activity.','若帳戶有效，請詢問教練活動開放時間及權限。')+'</section>'
  }else html+='<section>'+t('You are signed in. Your coach can review your registration. Check back here for updates.','已登入。教練可審核您的申請，請回此頁查看結果。')+'</section>'

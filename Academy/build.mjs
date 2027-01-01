@@ -4,6 +4,10 @@ import './tests/check.mjs'
 import {execFileSync} from 'node:child_process'
 execFileSync(process.execPath,['tests/nine.mjs'],{stdio:'inherit',env:{}})
 for(const t of ['office14','member13','eleven','health','desk12','session12','enrol121'])execFileSync(process.execPath,['tests/'+t+'.cjs'],{stdio:'inherit',env:{}})
+execFileSync(process.execPath,['tests/foundations15.cjs'],{stdio:'inherit',env:{}})
+execFileSync(process.execPath,['tests/dom-foundations15.cjs'],{stdio:'inherit',env:{}})
+execFileSync(process.execPath,['tests/api-foundations15.cjs'],{stdio:'inherit',env:{}})
+execFileSync(process.execPath,['tests/classic15.cjs'],{stdio:'inherit',env:{}})
 import fs from 'node:fs'
 const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:key}=process.env
 if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url||'')||!/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key||''))throw Error("Check SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in Vercel. Only sb_publishable_ keys are accepted.")
@@ -22,5 +26,11 @@ for(const [file,signature] of Object.entries({'public/play.js':'Ready · 9.0','p
 const packed=fs.readFileSync('api/studio.js','utf8').match(/const packedEngine='([^']+)'/)
 if(!packed||!Buffer.from(packed[1],'base64').equals(fs.readFileSync('studio/engine.gz')))throw Error('Incomplete Stockfish engine')
 const page=fs.readFileSync('dist/chess.html','utf8')
-fs.writeFileSync('dist/chess.html',page.replaceAll('.js"','.js?v=14-20261230"'))
-console.log('YUNLIN ACADEMY 14 · verified server, board and Stockfish bundle')
+fs.writeFileSync('dist/chess.html',page.replaceAll('.js"','.js?v=16-20270101"'))
+console.log('YUNLIN ACADEMY 16 · verified server, board and Stockfish bundle')
+
+execFileSync(process.execPath,['tests/audit16.cjs'],{stdio:'inherit',env:{}})
+
+execFileSync(process.execPath,['tests/api16.cjs'],{stdio:'inherit',env:{}})
+fs.writeFileSync('dist/foundations.html','<!doctype html><meta http-equiv="refresh" content="0;url=/learn"><a href="/learn">Learn chess</a>')
+console.log('16 · course release checks complete')

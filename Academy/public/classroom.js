@@ -55,7 +55,7 @@ async function refresh10(){
 }
 function menu10(){
  document.body.classList.remove('focus')
- nav.innerHTML=B(T('Home','首頁'),'home')+Object.entries(label10).filter(([k])=>k==='teacher'?hub.admin:hub.perm.study&&!hub.live&&hub.allowed?.[k]!==false).map(([k,a])=>B(T(...a),'tab:'+k,topic===k?'on':'')).join('')+link(T('Chessboard','棋盤'),'/chess.html')+B('Aa','contrast')
+ nav.innerHTML=B(T('Home','首頁'),'home')+Object.entries(label10).filter(([k])=>k==='teacher'?hub.admin:hub.perm.study&&!hub.live&&hub.allowed?.[k]!==false).map(([k,a])=>B(T(...a),'tab:'+k,topic===k?'on':'')).join('')+link(T('Learn chess','西洋棋基礎冒險'),'/learn')+link(T('Chessboard','棋盤'),'/chess.html')+B('Aa','contrast')
 }
 function grade10(r){return r.best?[null,T('Guided','引導完成'),T('Self-corrected','自行修正'),T('Independent','獨立完成')][r.best]:T('In progress','進行中')}
 function home10(k=''){
