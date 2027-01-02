@@ -1,3 +1,4 @@
+import {gunzipSync} from 'node:zlib'
 import './tests/v6.mjs'
 import './tests/manage.mjs'
 import './tests/check.mjs'
@@ -43,7 +44,9 @@ const src20=n=>fs.readFileSync('public/'+n,'utf8')
 fs.writeFileSync('dist/board20.js',';(()=>{\n'+src20('rules.js')+'\n'+src20('pieces10.js')+'\nconst bank='+src20('puzzles20.json')+',css20='+JSON.stringify(src20('board20.css'))+';\n'+src20('game20.js')+'\n})();')
 execFileSync(process.execPath,['tests/challenge20.cjs'],{stdio:'inherit',env:{}})
 
-for(const name of ['board20.js','logo.webp','play.webp','crest19.svg','slow191.svg','quick191.svg','calm191.svg',...[320,640,1024,1402].flatMap(n=>['scene'+n+'.webp','scene'+n+'.avif'])]){
+fs.writeFileSync('dist/defence202.js',gunzipSync(fs.readFileSync('studio/engine.gz')))
+execFileSync(process.execPath,['tests/real202.cjs'],{stdio:'inherit',env:{}})
+for(const name of ['defence202.js','board20.js','logo.webp','play.webp','crest19.svg','slow191.svg','quick191.svg','calm191.svg',...[320,640,1024,1402].flatMap(n=>['scene'+n+'.webp','scene'+n+'.avif'])]){
  const bytes=fs.readFileSync('dist/'+name)
  const url='/static17/'+createHash('sha256').update(bytes).digest('hex').slice(0,20)+'-'+name
  fs.writeFileSync('dist'+url,bytes);map19[name]=url
@@ -65,4 +68,5 @@ console.log('17 · My Academy and versioned public assets ready')
 execFileSync(process.execPath,['tests/access18.cjs'],{stdio:'inherit',env:{}})
 execFileSync(process.execPath,['tests/performance19.cjs'],{stdio:'inherit',env:{}})
 execFileSync(process.execPath,['tests/design19.cjs'],{stdio:'inherit',env:{}})
-console.log('20 · Academy release checks complete')
+execFileSync(process.execPath,['tests/daily201.cjs'],{stdio:'inherit',env:{}})
+console.log('20.3 · Academy release checks complete')

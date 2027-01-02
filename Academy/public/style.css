@@ -132,7 +132,7 @@ picture.art19{display:contents}
  .academy19 .hero.split191 picture.art19{max-width:540px;justify-self:center}
  .academy19 .hero.split191.small picture.art19{width:85%}
 }
-@keyframes welcome191{0%{opacity:.1}9%,92%{opacity:1}100%{opacity:0}}
+@keyframes welcome191{0%{opacity:.1}9%,100%{opacity:1}}
 @media(prefers-reduced-motion:no-preference){
  #intro19[open]{animation-name:welcome191;animation-timing-function:ease-in-out}
  #intro19[open]::backdrop{animation:welcome191 var(--intro-time,5s) ease-in-out}

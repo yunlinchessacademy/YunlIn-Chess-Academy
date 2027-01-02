@@ -195,10 +195,11 @@ async function handle(token,q){
   await store(token,current13)
   return {ok:true}
  }
+ if(q.op==='reset201'&&q.confirm===true)return require('./metrics20')({op:'reset'},true)
  if(q.op==='stats20'){
  const rows=await require('./metrics20')({mode:'read'})
  const verified=Object.values(d.apps||{}).filter(a=>a.verifiedAt&&a.profile?.challenge20).length
- return {rows,verified}
+ return {rows,verified,daily:await require('./metrics20')({op:'report'},true)}
  }
  if(q.op==='draft20'){
  const temp={form:current(d)}

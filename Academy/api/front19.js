@@ -49,6 +49,7 @@ async function snapshot(){
 }
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store')
+ if(req.method==='POST'&&req.body?.daily){if(require('../studio/limit19')(req,res,'daily201',600))return;return require('../studio/daily201')(req,res,snapshot)}
  if(req.method==='POST'&&req.body?.event){
  if(!process.env.CHALLENGE_STATS_KEY)return res.status(204).end()
  if(require('../studio/limit19')(req,res,'puzzle20',60))return
