@@ -147,7 +147,7 @@ function theme(h){
  return 'font-family:'+zh+face+';line-height:'+num(h.leading,1,2,1.55)+';letter-spacing:'+num(h.tracking,0,5,0)+'px;--accent:'+color(h.accent,'#ffca27')+';--paper:'+color(h.paper,'#fffaf1')+';--ink:'+color(h.ink,'#191d19')+';--round:'+num(h.radius,0,50,14)+'px;--space:'+num(h.spacing,12,110,42)+'px;--max:'+num(h.width,620,1560,1190)+'px;--heading:'+num(h.size,28,100,66)+'px;--body:'+num(h.bodySize,16,26,18)+'px;--brand:'+num(h.brandSize,66,156,106)+'px;--title:'+font+';color:var(--ink);background:var(--paper)'
 }
 function picture19(src,img){
- if(src!=='play.webp'||window.demoAssets)return img
+ if(src!=='play.webp'||window.demoAssets)return '<picture class="art19">'+img+'</picture>'
  return '<picture class="art19"><source type="image/avif" sizes="(max-width:760px) 94vw, (max-width:1250px) 48vw, 620px" srcset="'+[320,640,1024,1402].map(w=>asset('scene'+w+'.avif')+' '+w+'w').join(', ')+'">'+img+'</picture>'
 }
 function variants19(b){
@@ -177,7 +177,12 @@ function site(d,slug='home',asMember=role!=='guest'){
  let cta=label&&url?'<a class=cta href="'+url+'">'+label+'</a>':''
  if(b.kind==='strip')return '<div class=strip id="'+e(b.id)+'" style="background:'+color(b.bg,'var(--accent)')+';color:'+color(b.ink,'#191d19')+'"><section>'+body.split('\n').map(line=>'<span>'+line+'</span>').join('')+'</section></div>'
  let txt=b.kind==='faq'?'<details><summary>'+title+'</summary><p>'+body+'</p>'+cta+'</details>':(b.kind==='hero'?'<span class=kicker>'+e(b.kicker??'DOULIU, TAIWAN')+'</span><h1>'+title+'</h1>':'<h2>'+title+'</h2>')+'<p>'+body+'</p>'+cta
- return '<div class="unit6 '+(b.kind==='hero'?'lead6 ':'')+(['Desktop','Phone'].includes(b.device)?b.device:'')+'" style="--pad6:'+num(b.pad,0,120,num(h.spacing,12,110,42))+'px;--edge6:'+num(b.edge,0,10,0)+'px;'+style+'"><section id="'+e(b.id)+'" class="'+(b.kind==='hero'?'hero':image?'feature':'text')+(!image?' full':'')+(b.side==='left'?' reverse':'')+'"><div>'+txt+'</div>'+(image?picture19(image,'<img decoding="async" '+(i===0?'fetchpriority="high"':'loading="lazy"')+variants19(b)+' style="object-position:center '+num(b.focus,0,100,50)+'%" src="'+asset(image)+'" alt="'+e(b.alt||'')+'">'):'')+'</section></div>'
+ const primary=b.kind==='hero'&&image&&h.skin19!=='Original'
+ const left=primary&&h.position191&&h.position191!=='Section setting'?h.position191==='Left':b.side==='left'
+ const size191=({Small:'small',Large:'large'})[h.photo191]||'regular'
+ const space191=({Compact:'tight',Airy:'airy'})[h.space191]||'standard'
+ const width191=({Narrow:'narrow',Wide:'wide'})[h.copy191]||'balanced'
+ return '<div class="unit6 '+(b.kind==='hero'?'lead6 ':'')+(['Desktop','Phone'].includes(b.device)?b.device:'')+'" style="--pad6:'+num(b.pad,0,120,num(h.spacing,12,110,42))+'px;--edge6:'+num(b.edge,0,10,0)+'px;'+style+'"><section id="'+e(b.id)+'" class="'+(b.kind==='hero'?'hero':image?'feature':'text')+(!image?' full':'')+(left?' reverse':'')+(primary?' split191 '+size191+' '+space191+' '+width191:'')+'"><div>'+txt+'</div>'+(image?picture19(image,'<img decoding="async" '+(i===0?'fetchpriority="high"':'loading="lazy"')+variants19(b)+' style="object-position:center '+num(b.focus,0,100,50)+'%" src="'+asset(image)+'" alt="'+e(b.alt||'')+'">'):'')+'</section></div>'
  }).join(''):'<section class=text>'+t('此頁面目前無法瀏覽。','This page is unavailable.')+'</section>'
  return (typeof low19==='function'&&low19(h)?'':type6(h))+'<div class="website '+(h.skin19==='Original'?'':'academy19 ')+(h.sticky==='Yes'?'stick6':'')+'" style="'+e(theme(h))+'">'+header+(demo&&p?.shop?'<div class=sample>'+t('展示商品與參考價，無法下單。','Demo shop · Example products and prices only. No orders are placed.')+'</div>':'')+ '<div class="grid6 g'+Math.max(0,layouts6.indexOf(h.layout))+'">'+content+'</div><footer class=row><span>'+e(h.footer)+'</span><button class=quiet onclick="account()">'+t('會員中心','Member area')+'</button></footer></div>'
 }
@@ -375,7 +380,7 @@ function addSection(copy=false){let b=copy?structuredClone(section()):block('tex
 const obj=s=>s==='theme'?doc.theme:s==='page'?page():s==='style'?page().style:s==='block'?section():section()[s]
 function update(s,k,v){if((k==='start'||k==='end')&&v)v=v.slice(0,16)+':00+08:00';obj(s)[k]=v;mark();preview()}
 function field(s,k,label,type='text',choices=[]){
- let val=obj(s)[k]??'';if(type==='datetime-local')val=val.slice(0,16)
+ let val=obj(s)[k]??'';if(k==='back19'&&!val)val='#10382f';if(type==='datetime-local')val=val.slice(0,16)
  let attr=' onfocus="delete this.dataset.touched" oninput="if(!this.dataset.touched){snapshot();this.dataset.touched=1}update(\''+s+'\',\''+k+'\',this.value)"'
  return '<label>'+e(label)+(choices.length?'<select'+attr+'>'+choices.map(x=>'<option '+(val===x?'selected':'')+'>'+e(x)+'</option>').join('')+'</select>':type==='area'?'<textarea rows=4'+attr+'>'+e(val)+'</textarea>':'<input type="'+type+'" value="'+e(val)+'"'+attr+'>')+'</label>'}
 const pick=(s,k,label,choices)=>field(s,k,label,'text',choices)
@@ -426,11 +431,11 @@ function preview(){
  let d=view==='Draft'?doc:visible(doc,view==='Member')
  f.style.maxWidth=({Desktop:'100%',Tablet:'768px',Phone:'390px'})[device]
  let style=window.demoCSS?'<style>'+window.demoCSS+'</style>':'<link rel="stylesheet" href="style.css">'
- f.srcdoc='<html lang="'+(lang==='zh'?'zh-Hant':'en')+'"><meta charset=utf-8>'+style+'<style>a,button{pointer-events:none}</style><body>'+site(d,page().slug,view==='Member')+'</body></html>'
+ f.srcdoc='<!doctype html><html lang="'+(lang==='zh'?'zh-Hant':'en')+'"><meta charset=utf-8>'+style+'<style>a,button{pointer-events:none}</style><body>'+site(d,page().slug,view==='Member')+'</body></html>'
 }
 function drawEditor(reset=true){
  let top=reset?0:$('.rail')?.scrollTop||0
- pi=Math.min(Math.max(pi,0),doc.pages.length-1);index=Math.max(0,Math.min(index,page().blocks.length-1));page().style??={}
+ pi=Math.min(Math.max(pi,0),doc.pages.length-1);index=Math.max(0,Math.min(index,page().blocks.length-1));if(!page().style)page().style={}
  if(tab==='Edit section'&&!section())tab='Sections'
  document.body.classList.add('admin');$('#staff').innerHTML=toolbar()
  let menu=['Appearance','Templates','Pictures','Pages','Sections','Page design','Brand','History','Checks']

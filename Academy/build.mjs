@@ -39,7 +39,7 @@ console.log('16 · course release checks complete')
 import {createHash} from 'node:crypto'
 fs.mkdirSync('dist/static17',{recursive:true})
 const map19={}
-for(const name of ['logo.webp','play.webp','crest19.svg',...[320,640,1024,1402].flatMap(n=>['scene'+n+'.webp','scene'+n+'.avif'])]){
+for(const name of ['logo.webp','play.webp','crest19.svg','slow191.svg','quick191.svg','calm191.svg',...[320,640,1024,1402].flatMap(n=>['scene'+n+'.webp','scene'+n+'.avif'])]){
  const bytes=fs.readFileSync('dist/'+name)
  const url='/static17/'+createHash('sha256').update(bytes).digest('hex').slice(0,20)+'-'+name
  fs.writeFileSync('dist'+url,bytes);map19[name]=url

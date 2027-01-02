@@ -16,7 +16,7 @@ async function guest19(){
 function tone19(h){
  if(h.sound19==='Silent')return
  try{
- const a=audio19??=new (window.AudioContext||window.webkitAudioContext)()
+ const a=audio19=audio19||new (window.AudioContext||window.webkitAudioContext)()
  a.resume().catch(()=>{})
  const power=num(h.vol19,0,100,35)/100
  for(const [delay,f] of [[0,320],[.48,420],[1.05,1100]]){
@@ -41,26 +41,33 @@ function greeting19(h,force=false){
  }
  const w=document.createElement('dialog')
  w.id='intro19'
+ const seconds=Math.round(num(h.seconds191||5,2,10,5))
+ const crest=seconds<4?'quick191.svg':h.pace191==='Original'?'crest19.svg':h.pace191==='Gentle'?'slow191.svg':seconds<7?'slow191.svg':'calm191.svg'
+ w.style.animationDuration=seconds+'s'
+ w.style.animationDelay='0s'
+ if(w.style.setProperty)w.style.setProperty('--intro-time',seconds+'s')
  w.style.backgroundColor=color(h.back19,'#10382f')
  const title=!force&&staff()?t('教練，歡迎回來！','Welcome back, Coach!'):role==='member'?t('歡迎回來！','Welcome back!'):t(h.hiZh19||'歡迎來到雲林西洋棋學院',h.hiEn19||'Welcome to Yunlin Chess Academy')
  w.innerHTML='<div><img width="180" height="194" alt=""><h2>'+e(title)+'</h2><p>'+e(t(h.subZh19||'每一位棋手，都從第一步開始。',h.subEn19||'Every chess player starts with one move.'))+'</p><button>'+t('進入網站','Enter Academy')+'</button></div>'
- w.querySelector('img').src=h.introLogo19==='Brand'?logo(h):asset('crest19.svg')
+ w.querySelector('img').src=h.introLogo19==='Brand'?logo(h):asset(crest)
  document.body.append(w)
  let timer
  function done(){clearTimeout(timer);w.close();w.remove()}
  w.querySelector('button').onclick=done
  w.oncancel=ev=>{ev.preventDefault();done()}
+ const scrollBefore=window.scrollY||0
  w.showModal()
- timer=setTimeout(done,1000*num(h.duration19,1,5,2.5))
+ if(window.scrollY&&window.scrollY!==scrollBefore)window.scrollTo({top:scrollBefore,behavior:"instant"})
+ timer=setTimeout(done,1000*seconds)
  if(force||navigator.userActivation?.isActive)tone19(h)
  else if(h.sound19!=='Silent'){
- const b=document.createElement('button');b.textContent=t('播放棋子音效','Play chess sound');b.className='sound19';b.onclick=()=>{tone19(h);b.disabled=true;clearTimeout(timer);timer=setTimeout(done,1450)}
+ const b=document.createElement('button');b.textContent=t('播放棋子音效','Play chess sound');b.className='sound19';b.onclick=()=>{tone19(h);b.disabled=true}
  w.firstChild.append(b)
  }
 }
 function appearance19(){
  const h=doc.theme
- return '<h3>Welcome & appearance</h3>'+pick('theme','skin19','Visual style',['Academy','Original'])+pick('theme','intro19','Welcome frequency',['Once per tab','Every visit','Off'])+field('theme','hiEn19','English welcome')+field('theme','hiZh19','Chinese welcome')+field('theme','subEn19','English subtitle')+field('theme','subZh19','Chinese subtitle')+field('theme','duration19','Duration · 1–5 seconds, default 2.5','number')+pick('theme','introLogo19','Welcome logo',['Animated crest','Brand'])+field('theme','back19','Welcome background','color')+pick('theme','sound19','Move sound',['Wood','Soft','Silent'])+field('theme','vol19','Volume · 0–100, default 35','number')+button('Preview welcome','greeting19(doc.theme,true)','')+'<h3>Homepage</h3>'+button('Add gallery photo section','gallery19()')+'<small>Upload a photo in Edit section. Add several adjacent photo sections for a gallery. Confirm publication permission first.</small>'+pick('theme','demo19','Chess puzzle',['Show','Hide'])+button('Add programme, school invitation and FAQ','expand19()')+'<p>These are ordinary editable sections. Use Sections to move, schedule or remove them.</p><h3>Performance centre</h3>'+pick('theme','load19','Public site load',['Automatic','Light','Full'])+pick('theme','quality19','Future photo uploads',['Balanced','Detail','Economy'])+pick('theme','service19','Public homepage',['Open','Maintenance'])+'<p>Light skips the intro, extra effects, view counts and puzzle. Automatic selects Light for slow connections or slow site requests. Maintenance replaces the public homepage with a notice. Member access is managed separately.</p><p>Draft size '+Math.ceil(audit(doc,true).bytes/1024)+' KB / 3857 KB</p>'+button('Measure public response','measure19()')+'<p id="health19" role="status"></p>'+(role==='admin'?button('Check Studio usage','stats19()')+'<p id="stats19" role="status"></p><a href="/coach.html">Website visits and Academy reports</a><br>':'')+'<a href="/access18.html">Member controls · AI, multiplayer, registration</a>'
+ return '<h3>Welcome & appearance</h3>'+pick('theme','skin19','Visual style',['Academy','Original'])+pick('theme','intro19','Welcome frequency',['Once per tab','Every visit','Off'])+field('theme','hiEn19','English welcome')+field('theme','hiZh19','Chinese welcome')+field('theme','subEn19','English subtitle')+field('theme','subZh19','Chinese subtitle')+pick('theme','seconds191','Welcome duration in seconds',['5','2','3','4','6','7','8','9','10'])+pick('theme','pace191','Crest speed',['Automatic','Gentle','Original'])+'<small>Two or three seconds uses the quick crest so the animation can finish.</small>'+pick('theme','introLogo19','Welcome logo',['Animated crest','Brand'])+field('theme','back19','Welcome background','color')+pick('theme','sound19','Move sound',['Wood','Soft','Silent'])+field('theme','vol19','Volume · 0–100, default 35','number')+button('Preview welcome','greeting19(doc.theme,true)','')+'<h3>Homepage layout</h3><small>Academy style · all hero sections with pictures. On phones the image follows the text.</small>'+pick('theme','position191','Image position',['Section setting','Right','Left'])+pick('theme','photo191','Image size',['Regular','Small','Large'])+pick('theme','copy191','Text width',['Balanced','Narrow','Wide'])+pick('theme','space191','Section spacing',['Standard','Compact','Airy'])+button('Restore recommended layout','restore191()')+'<h3>Homepage</h3>'+button('Add gallery photo section','gallery19()')+'<small>Upload a photo in Edit section. Add several adjacent photo sections for a gallery. Confirm publication permission first.</small>'+pick('theme','demo19','Chess puzzle',['Show','Hide'])+button('Add programme, school invitation and FAQ','expand19()')+'<p>These are ordinary editable sections. Use Sections to move, schedule or remove them.</p><h3>Performance centre</h3>'+pick('theme','load19','Public site load',['Automatic','Light','Full'])+pick('theme','quality19','Future photo uploads',['Balanced','Detail','Economy'])+pick('theme','service19','Public homepage',['Open','Maintenance'])+'<p>Light skips the intro, extra effects, view counts and puzzle. Automatic selects Light for slow connections or slow site requests. Maintenance replaces the public homepage with a notice. Member access is managed separately.</p><p>Draft size '+Math.ceil(audit(doc,true).bytes/1024)+' KB / 3857 KB</p>'+button('Measure public response','measure19()')+'<p id="health19" role="status"></p>'+(role==='admin'?button('Check Studio usage','stats19()')+'<p id="stats19" role="status"></p><a href="/coach.html">Website visits and Academy reports</a><br>':'')+'<a href="/access18.html">Member controls · AI, multiplayer, registration</a>'
 }
 async function measure19(){
  const n=document.getElementById('health19'),a=performance.now()
@@ -130,4 +137,8 @@ function present19(h){
  const b=document.createElement('button');b.className='quiet';b.textContent=t('重播歡迎動畫','Replay welcome');b.onclick=()=>greeting19(h,true);root.querySelector('footer').append(b)
  }
  greeting19(h)
+}
+
+function restore191(){
+ change(()=>Object.assign(doc.theme,{skin19:'Academy',position191:'Right',photo191:'Regular',copy191:'Balanced',space191:'Standard'}))
 }
