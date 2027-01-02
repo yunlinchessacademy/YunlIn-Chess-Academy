@@ -27,6 +27,7 @@ module.exports=async function handler(req,res){
  if(!Authorization?.startsWith('Bearer '))return error(401,'Sign in first')
  if(!base||!apikey||!/^[a-f0-9]{64}$/.test(secret_key||''))return error(503,'Ask the owner to finish Chess Studio setup.')
  const q=req.body
+ if(q?.action==='ask'&&require('../studio/limit19')(req,res,'ai',90))return
  const aiReady=!!(process.env.OPENAI_API_KEY&&process.env.OPENAI_MODEL)
  if(q?.action==='ask'&&!aiReady)return error(503,'Connect the AI provider in Vercel first.')
  if(!q||typeof q.action!=='string'||JSON.stringify(q).length>(q.action==='class10'&&q.op==='save'?50000:16000))return error(400,'Request too large')
@@ -41,7 +42,14 @@ module.exports=async function handler(req,res){
  const deadline=Date.now()+14500
  try{
   for(let n=0;n<4;n++){
+   const start19=Date.now()
    const ctx=await rpc({})
+   if(q.action==='stats19'){
+    if(ctx.admin!==true)return error(403,'Administrator only')
+    const month=new Date(Date.now()+28800000).toISOString().slice(0,7),s=ctx.state
+    const ledger=s.usage?.month===month?s.usage:{}
+    return res.json({month,requests:ledger.count||0,reserved:ledger.reserved||0,max:s.plan?.monthly??100,ms:Date.now()-start19,bytes:Buffer.byteLength(JSON.stringify(s))})
+   }
    if(ctx.version!==7)return error(503,'Run Studio 7 database setup first.')
    if(!ctx.admin&&ctx.profiles?.[ctx.me]&&!ctx.rules13&&process.env.VERCEL_ENV==='production')return error(503,'Ask the coach to verify database version 13.')
    const gate=require('../studio/access18')

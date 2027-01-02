@@ -10,6 +10,7 @@ function flags(){
 }
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store')
+ if(req.method==='POST'&&require('../studio/limit19')(req,res,'contact',25))return
  if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!=='https://'+req.headers.host||!req.headers['content-type']?.startsWith('application/json')||!req.body||JSON.stringify(req.body).length>9000))return res.status(400).json({error:'Check submission'})
  try{
   if(req.method==='GET'){

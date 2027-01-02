@@ -68,6 +68,7 @@ function policy(ctx,q){
  for(const key of ids){
   const r=access(key),old={...ctx.rules13[key]}
   for(const k of ['Lesson','Homework','Exercise','engine','online','events'])if(r[k]!=='on'&&(!['foundations15','learn16'].includes(q.action)||k!=='Exercise'))old[k]='Block'
+  if(r.progress!=='on')old.progress19='Block'
   ctx.rules13[key]=old
  }
  for(const k of ['online','events','engine'])if(ids.some(i=>ctx.rules13[i][k]==='Block'))a[k]='hidden'

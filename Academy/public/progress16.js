@@ -95,6 +95,14 @@ function run(ctx,q,allowed){
  check(typeof q.student==='string'&&has(mine,q.student),'Select your student')
  const key=me+'/'+q.student,p=person(key)
  const view=()=>({profiles:mine,cfg:{...cfg,edits:{}},p,allowed:!!(allowed&&cfg.enabled&&!p.paused)})
+ if(op==='overview19'){
+ check(allowed&&cfg.enabled&&!p.paused&&ctx.rules13?.[q.student]?.progress19!=='Block','Progress unavailable')
+ const courses=sorted(cfg,'').filter(c=>!p.allow.length||p.allow.includes(c))
+ const all=courses.flatMap(c=>sequence(cfg,c)),done=all.filter(k=>p.done[k]).length
+ const order=p.last?[...all.filter(k=>course(k)===course(p.last)),...all]:all
+ const next=order.find(k=>!p.done[k]&&available(cfg,p,k))
+ return send({total:all.length,done,next:next||''})
+ }
  if(op==='list')return send(view())
  check(allowed&&available(cfg,p,id),'This exercise is locked or paused.')
  const m=cfg.edits[id]||base(id)

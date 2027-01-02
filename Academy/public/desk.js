@@ -121,12 +121,25 @@ function academy17(){
  return active.map(c=>{
  const a=c.a18
  const links=cards.map(([url,en,cn,sub,zhSub,path],i)=>tile18(a,keys[i],'<a href="'+url+'"' +(c.sid?' data-sid="'+e(c.sid)+'"':'')+'><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg><b>'+t(en,cn)+'</b><span>'+t(sub,zhSub)+'</span></a>',t(en,cn))).join('')
- return (active.length>1?'<h2>'+e(c.name)+'</h2>':'')+'<div class="tiles17">'+links+'</div>'+tile18(a,'schedule','<section class="dates17"><h2>'+t('Academy schedule','學院課表')+'</h2><div>'+e(state.schedule17||t('Ask your coach for the next class time.','請向教練確認下次上課時間。'))+'</div></section>',t('Schedule','課表'))
+ return (active.length>1?'<h2>'+e(c.name)+'</h2>':'')+(a?.learn==='on'&&a?.progress==='on'?'<div class="ready19"><button type="button" data-resume="'+e(c.sid)+'">'+t('Check progress & resume','查看進度並繼續')+' →</button></div>':'')+'<div class="tiles17">'+links+'</div>'+tile18(a,'schedule','<section class="dates17"><h2>'+t('Academy schedule','學院課表')+'</h2><div>'+e(state.schedule17||t('Ask your coach for the next class time.','請向教練確認下次上課時間。'))+'</div></section>',t('Schedule','課表'))
  }).join('')
 
 }
 
 document.addEventListener('click',ev=>{let id=ev.target.closest?.('[data-sid]')?.dataset.sid;if(id)sessionStorage.setItem('focus18',id)})
+document.addEventListener('click',async ev=>{
+ const b=ev.target.closest?.('[data-resume]')
+ if(!b||b.disabled)return
+ b.disabled=true
+ try{
+ const student=b.dataset.resume,token=await access()
+ if(!token)throw Error()
+ const r=await fetch('/api/studio',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'learn16',op:'overview19',student}),signal:AbortSignal.timeout(10000)})
+ const h=await r.json()
+ if(!r.ok||!Number.isInteger(h.total)||!Number.isInteger(h.done))throw Error()
+ b.parentElement.innerHTML='<label>'+t('Learn Chess','學棋')+' · '+h.done+' / '+h.total+' <progress max="'+Math.max(h.total,1)+'" value="'+h.done+'"></progress></label><a class="btn gold" data-sid="'+e(student)+'" href="/learn/'+e(h.next)+'">'+(h.next?t('Continue','繼續'):t('Review','複習'))+' →</a>'
+ }catch{b.textContent=t('Progress unavailable · Retry','無法取得進度 · 重試');b.disabled=false}
+})
 function member(){
  const a=state.app,p=a?.profile||{}
  document.documentElement?.setAttribute?.('lang',zh?'zh-Hant':'en')

@@ -38,9 +38,16 @@ console.log('16 · course release checks complete')
 // Only fingerprint static release assets. Keep runtime config and HTML revalidating.
 import {createHash} from 'node:crypto'
 fs.mkdirSync('dist/static17',{recursive:true})
+const map19={}
+for(const name of ['logo.webp','play.webp','crest19.svg',...[320,640,1024,1402].flatMap(n=>['scene'+n+'.webp','scene'+n+'.avif'])]){
+ const bytes=fs.readFileSync('dist/'+name)
+ const url='/static17/'+createHash('sha256').update(bytes).digest('hex').slice(0,20)+'-'+name
+ fs.writeFileSync('dist'+url,bytes);map19[name]=url
+}
+fs.appendFileSync('dist/config.js',';window.static19='+JSON.stringify(map19))
 for(const file of fs.readdirSync('dist').filter(s=>s.endsWith('.html'))){
  const path='dist/'+file
- const html=fs.readFileSync(path,'utf8').replace(/\b(src|href)=(["'])\/?([\w.-]+\.(?:js|css|webp))(?:\?[^"']*)?\2/g,(all,attr,quote,name)=>{
+ const html=fs.readFileSync(path,'utf8').replace(/\b(src|href)=(["'])\/?([\w.-]+\.(?:js|css|webp|svg))(?:\?[^"']*)?\2/g,(all,attr,quote,name)=>{
   if(name==='config.js')return all
   const data=fs.readFileSync('dist/'+name)
   const asset='/static17/'+createHash('sha256').update(data).digest('hex').slice(0,20)+'-'+name
@@ -52,3 +59,6 @@ for(const file of fs.readdirSync('dist').filter(s=>s.endsWith('.html'))){
 execFileSync(process.execPath,['tests/traffic17.cjs'],{stdio:'inherit',env:{}})
 console.log('17 · My Academy and versioned public assets ready')
 execFileSync(process.execPath,['tests/access18.cjs'],{stdio:'inherit',env:{}})
+execFileSync(process.execPath,['tests/performance19.cjs'],{stdio:'inherit',env:{}})
+execFileSync(process.execPath,['tests/design19.cjs'],{stdio:'inherit',env:{}})
+console.log('19 · Academy release checks complete')

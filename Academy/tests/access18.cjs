@@ -33,6 +33,7 @@ async function send(action,status,student='a'){
  assert.equal(code,status,action+JSON.stringify(result).slice(0,140));return result
 }
 ;(async()=>{
+ await send('stats19',403)
  for(const k of ['learn16','foundations15','ask'])await send(k,403)
  await send('engine',409,'b')
  await send('learn16',403,'stranger')

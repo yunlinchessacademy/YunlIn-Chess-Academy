@@ -12,7 +12,7 @@ block('text','體驗課','Trial class','來試試看！','Try a class','週二�
 blocks.forEach((b,i)=>b.id='b'+i);Object.assign(blocks[0],{image:'play.webp',url:'#b4',ctaZh:'預約體驗課',ctaEn:'Try a class'})
 Object.assign(blocks[4],{url:'https://www.facebook.com/profile.php?id=61582925182045',ctaZh:'聯絡我們',ctaEn:'Contact the academy'})
 return {theme:{accent:'#ffcc41',paper:'#fffaf0',radius:12,font:'classic',name:'雲林西洋棋學院',nameEn:'Yunlin Chess Academy',footer:'Yunlin Chess Academy · Douliu, Taiwan'},blocks}}
-const safeUrl=s=>/^(https:\/\/|mailto:|tel:|#)[^\s<>"]+$/i.test(s||'')?e(s):'',pic=s=>s==='play.webp'||/^data:image\/(webp|jpeg|png);base64,[a-z0-9+/=]+$/i.test(s)?s:'',color=(s,f)=>/^#[a-f0-9]{6}$/i.test(s)?s:f
+const safeUrl=s=>/^(https:\/\/|mailto:|tel:|#)[^\s<>"]+$/i.test(s||'')?e(s):'',pic=s=>s==='play.webp'||/^[/]api[/]front19[?]image=[a-f0-9]{64}$/.test(s)||/^data:image\/(webp|jpeg|png);base64,[a-z0-9+/=]+$/i.test(s)?s:'',color=(s,f)=>/^#[a-f0-9]{6}$/i.test(s)?s:f
 
 const pageModel=(slug,zh,en,blocks)=>({slug,zh,en,blocks,audience:'public',menu:'yes',style:{}})
 function product(id,zh='新商品',en='New product',z='',a='',price='',symbol='♞'){
@@ -54,7 +54,7 @@ function openShop(){
 }
 function card(b,i){
  let v=b[lang],im=pic(b.image),sold=b.stock==='Sold out',link=orderURL(b)
- let photo=im?'<img src="'+asset(im)+'" alt="'+e(b.alt)+'">':'<span aria-hidden="true">'+e(b.symbol||'♞')+'</span>'
+ let photo=im?'<img loading="lazy" decoding="async" '+variants19(b)+' src="'+asset(im)+'" alt="'+e(b.alt)+'">':'<span aria-hidden="true">'+e(b.symbol||'♞')+'</span>'
  let action=sold?'<b class=empty>'+t('已售完','Sold out')+'</b>':!validPrice(b)?'':link?'<a class=cta href="'+link+'">'+t('前往訂購 ↗','Order online ↗')+'</a>':validEmail(b)||demo?button(t('詢問訂購','Enquire about this item'),'enquire('+i+')',''):'<small>'+t('即將開放','Coming soon')+'</small>'
  return '<article class=goods><div class=photo>'+photo+'</div><div class=info><h2>'+e(v.title)+'</h2><p>'+e(v.body)+'</p><strong>'+(validPrice(b)?'NT$'+Number(b.price).toLocaleString('en-US'):'')+'</strong>'+action+(role==='member'&&!sold&&validPrice(b)?button(t('向學院訂購','Request order'),'order6('+i+')'):'')+'</div></article>'
 }
@@ -95,7 +95,7 @@ function normal(d){
 const allowed=(x,member=false,now=Date.now())=>(x.audience==='public'||(member&&['members','active'].includes(x.audience)))&&(!x.start||Date.parse(x.start)<=now)&&(!x.end||Date.parse(x.end)>now)
 const visible=(d,member=false)=>({...d,pages:d.pages.filter(p=>allowed(p,member)).map(p=>({...p,blocks:p.blocks.filter(b=>allowed(b,member))}))})
 const num=(n,a,b,f)=>Number.isFinite(+n)&&n!==''?Math.min(b,Math.max(a,+n)):f
-const asset=k=>window.demoAssets?.[k]||k
+const asset=k=>window.demoAssets?.[k]||window.static19?.[k]||k
 const logo=h=>pic(h.logo)||asset('logo.webp')
 const current=()=>location.hash.startsWith('#/')?location.hash.slice(2):'home'
 const catalog6='Yunlin Original|Golden Knight|Modern Academy|Royal Chess|European Academy|Minimalist Chess|Little Champions|Chess Adventure|Young Genius|Happy Pawns|Chess Explorers|Calm Learning|Grandmaster|Executive Academy|Ivory and Ebony|Modern Editorial|Heritage Chess|Midnight Knight|Chess Arena|Championship|Rapid Chess|Victory|Team Academy|Tournament Live|Chess Bookstore|Author Edition|New Book Launch|Educational Resources|Academy Shop|Digital Library|Join Our Academy|Free Trial|Summer Chess Camp|Winter Chess Camp|School Partnership|Special Event'.split('|')
@@ -134,7 +134,7 @@ function tools6(s){return pick(s,'layout','Page structure',layouts6)+pick(s,'tex
 function media6(){
 let list=doc.pages.flatMap(p=>p.blocks).filter(b=>pic(b.image))
 return '<p>Reuse an image in the current section. Check publication rights before copying from a private page. Files count toward the 4 MB website limit.</p>'+(!section()?'Choose a section first.':list.map((b,i)=>'<button class="sw6 quiet" onclick="image6('+i+')"><img width=110 alt="" src="'+asset(pic(b.image))+'">'+e(b.alt||b.en.title)+'</button>').join('')||'Choose Edit section to upload a picture.')}
-function image6(i){let b=doc.pages.flatMap(p=>p.blocks).filter(b=>pic(b.image))[i];if(b&&section()&&confirm('Permission confirmed for this page?'))change(()=>{section().image=b.image;section().alt=b.alt||'';tab='Edit section'})}
+function image6(i){let b=doc.pages.flatMap(p=>p.blocks).filter(b=>pic(b.image))[i];if(b&&section()&&confirm('Permission confirmed for this page?'))change(()=>{section().image=b.image;section().imageSizes19=b.imageSizes19;section().imageWidth19=b.imageWidth19;section().alt=b.alt||'';tab='Edit section'})}
 function copy6(){let j=Number($('#target6').value);if(doc.pages[j])change(()=>{doc.pages[j].blocks.push({...structuredClone(section()),id:crypto.randomUUID(),audience:'hidden'});pi=j;index=page().blocks.length-1;tab='Edit section'})}
 function reuse6(){return '<label>Copy as hidden section to<select id=target6>'+doc.pages.map((p,i)=>'<option value="'+i+'">'+e(p.en)+'</option>').join('')+'</select></label>'+button('Copy section','copy6()')}
 
@@ -146,6 +146,18 @@ function theme(h){
  font=zh+font
  return 'font-family:'+zh+face+';line-height:'+num(h.leading,1,2,1.55)+';letter-spacing:'+num(h.tracking,0,5,0)+'px;--accent:'+color(h.accent,'#ffca27')+';--paper:'+color(h.paper,'#fffaf1')+';--ink:'+color(h.ink,'#191d19')+';--round:'+num(h.radius,0,50,14)+'px;--space:'+num(h.spacing,12,110,42)+'px;--max:'+num(h.width,620,1560,1190)+'px;--heading:'+num(h.size,28,100,66)+'px;--body:'+num(h.bodySize,16,26,18)+'px;--brand:'+num(h.brandSize,66,156,106)+'px;--title:'+font+';color:var(--ink);background:var(--paper)'
 }
+function picture19(src,img){
+ if(src!=='play.webp'||window.demoAssets)return img
+ return '<picture class="art19"><source type="image/avif" sizes="(max-width:760px) 94vw, (max-width:1250px) 48vw, 620px" srcset="'+[320,640,1024,1402].map(w=>asset('scene'+w+'.avif')+' '+w+'w').join(', ')+'">'+img+'</picture>'
+}
+function variants19(b){
+ if(window.demoAssets)return ''
+ let v=b.image==='play.webp'?{320:'scene320.webp',640:'scene640.webp',1024:'scene1024.webp',1402:'scene1402.webp'}:b.imageSizes19
+ if(!v)return ''
+ let list=Object.entries(v).filter(([k,x])=>/^\d{2,4}$/.test(k)&&(b.image==='play.webp'||pic(x))).map(([k,x])=>asset(x)+' '+k+'w')
+ if(b.imageWidth19&&b.image!=='play.webp'&&Number.isInteger(b.imageWidth19))list.push(b.image+' '+b.imageWidth19+'w')
+ return list.length?' srcset="'+list.join(', ')+'" sizes="(max-width:760px) 94vw, (max-width:1250px) 48vw, 620px"':''
+}
 function site(d,slug='home',asMember=role!=='guest'){
  d=normal(d);let p=d.pages.find(x=>x.slug===slug),h={...d.theme,...p?.style}
  let links=d.pages.filter(x=>x.menu!=='no').map(x=>'<a '+(x===p?'aria-current="page"':'')+' href="#/'+e(x.slug)+'">'+e(x[lang])+'</a>').join('')
@@ -156,13 +168,18 @@ function site(d,slug='home',asMember=role!=='guest'){
  let content=p?p.blocks.map((b,i)=>{
  if(b.kind==='product')return (p.blocks[i-1]?.kind==='product'?'':'<section class=products>')+card(b,i)+(p.blocks[i+1]?.kind==='product'?'':'</section>')
  let v=b[lang],title=e(v.title),body=e(v.body),image=pic(b.image),label=e(lang==='zh'?b.ctaZh:b.ctaEn),url=safeUrl(b.url)
+ if(b.gallery19==='Yes'&&b.kind==='text'&&image){
+ const start=!p.blocks[i-1]?.image||p.blocks[i-1]?.gallery19!=='Yes'||p.blocks[i-1]?.kind!=='text'
+ const end=!p.blocks[i+1]?.image||p.blocks[i+1]?.gallery19!=='Yes'||p.blocks[i+1]?.kind!=='text'
+ return (start?'<section class="gallery19">':'')+'<figure id="'+e(b.id)+'"><img loading="lazy" decoding="async" src="'+asset(image)+'"'+variants19(b)+' alt="'+e(b.alt||'')+'" style="object-position:center '+num(b.focus,0,100,50)+'%"><figcaption><b>'+title+'</b><br>'+body+'</figcaption></figure>'+(end?'</section>':'')
+ }
  let style='background:'+color(b.bg,'transparent')+';color:'+color(b.ink,'inherit')+';text-align:'+(['left','right','center'].includes(b.align)?b.align:'inherit')
  let cta=label&&url?'<a class=cta href="'+url+'">'+label+'</a>':''
  if(b.kind==='strip')return '<div class=strip id="'+e(b.id)+'" style="background:'+color(b.bg,'var(--accent)')+';color:'+color(b.ink,'#191d19')+'"><section>'+body.split('\n').map(line=>'<span>'+line+'</span>').join('')+'</section></div>'
  let txt=b.kind==='faq'?'<details><summary>'+title+'</summary><p>'+body+'</p>'+cta+'</details>':(b.kind==='hero'?'<span class=kicker>'+e(b.kicker??'DOULIU, TAIWAN')+'</span><h1>'+title+'</h1>':'<h2>'+title+'</h2>')+'<p>'+body+'</p>'+cta
- return '<div class="unit6 '+(b.kind==='hero'?'lead6 ':'')+(['Desktop','Phone'].includes(b.device)?b.device:'')+'" style="--pad6:'+num(b.pad,0,120,num(h.spacing,12,110,42))+'px;--edge6:'+num(b.edge,0,10,0)+'px;'+style+'"><section id="'+e(b.id)+'" class="'+(b.kind==='hero'?'hero':image?'feature':'text')+(!image?' full':'')+(b.side==='left'?' reverse':'')+'"><div>'+txt+'</div>'+(image?'<img style="object-position:center '+num(b.focus,0,100,50)+'%" src="'+asset(image)+'" alt="'+e(b.alt||'')+'">':'')+'</section></div>'
+ return '<div class="unit6 '+(b.kind==='hero'?'lead6 ':'')+(['Desktop','Phone'].includes(b.device)?b.device:'')+'" style="--pad6:'+num(b.pad,0,120,num(h.spacing,12,110,42))+'px;--edge6:'+num(b.edge,0,10,0)+'px;'+style+'"><section id="'+e(b.id)+'" class="'+(b.kind==='hero'?'hero':image?'feature':'text')+(!image?' full':'')+(b.side==='left'?' reverse':'')+'"><div>'+txt+'</div>'+(image?picture19(image,'<img decoding="async" '+(i===0?'fetchpriority="high"':'loading="lazy"')+variants19(b)+' style="object-position:center '+num(b.focus,0,100,50)+'%" src="'+asset(image)+'" alt="'+e(b.alt||'')+'">'):'')+'</section></div>'
  }).join(''):'<section class=text>'+t('此頁面目前無法瀏覽。','This page is unavailable.')+'</section>'
- return type6(h)+'<div class="website '+(h.sticky==='Yes'?'stick6':'')+'" style="'+e(theme(h))+'">'+header+(demo&&p?.shop?'<div class=sample>'+t('展示商品與參考價，無法下單。','Demo shop · Example products and prices only. No orders are placed.')+'</div>':'')+ '<div class="grid6 g'+Math.max(0,layouts6.indexOf(h.layout))+'">'+content+'</div><footer class=row><span>'+e(h.footer)+'</span><button class=quiet onclick="account()">'+t('會員中心','Member area')+'</button></footer></div>'
+ return (typeof low19==='function'&&low19(h)?'':type6(h))+'<div class="website '+(h.skin19==='Original'?'':'academy19 ')+(h.sticky==='Yes'?'stick6':'')+'" style="'+e(theme(h))+'">'+header+(demo&&p?.shop?'<div class=sample>'+t('展示商品與參考價，無法下單。','Demo shop · Example products and prices only. No orders are placed.')+'</div>':'')+ '<div class="grid6 g'+Math.max(0,layouts6.indexOf(h.layout))+'">'+content+'</div><footer class=row><span>'+e(h.footer)+'</span><button class=quiet onclick="account()">'+t('會員中心','Member area')+'</button></footer></div>'
 }
 let liveDoc
 let flags17,flagsUntil17=0
@@ -173,7 +190,7 @@ function publicFlags17(){
  }
  return flags17
 }
-function showSite(d){liveDoc=normal(d);if(cfg.key&&!staff()&&liveDoc.pages.some(p=>p.slug===current()&&p.audience==='public'))rpc('view6',{slug6:current()}).catch(()=>{});document.documentElement.lang=lang==='zh'?'zh-Hant':'en';let p=liveDoc.pages.find(p=>p.slug===current());document.title=[p?.[lang],liveDoc.theme.nameEn].filter(Boolean).join(' · ');main.innerHTML=site(liveDoc,current());
+function showSite(d){liveDoc=normal(d);if(cfg.key&&!staff()&&(typeof low19!=='function'||!low19(liveDoc.theme))&&liveDoc.pages.some(p=>p.slug===current()&&p.audience==='public'))rpc('view6',{slug6:current()}).catch(()=>{});document.documentElement.lang=lang==='zh'?'zh-Hant':'en';let p=liveDoc.pages.find(p=>p.slug===current());document.title=[p?.[lang],liveDoc.theme.nameEn].filter(Boolean).join(' · ');main.innerHTML=site(liveDoc,current());if(typeof present19==='function')present19(liveDoc.theme);
  if(typeof fetch==='function'&&main.querySelector)publicFlags17().then(c=>{
  if(!c)return
  const a=main.querySelector('[data-enrol14]')
@@ -185,7 +202,7 @@ window.addEventListener('hashchange',()=>{if(!editing&&liveDoc){showSite(liveDoc
 function staff(){return role==='admin'||role==='designer'}
 function language(){lang=lang==='zh'?'en':'zh';localStorage.ycalang=lang;editing?drawEditor(false):liveDoc?showSite(liveDoc):loadSite()}
 function notice(s){$('#notice').textContent=s}
-async function loadSite(){try{role=getSession()?await rpc('role'):'guest';let live=await rpc('site');showSite(live||{theme:starter().theme,blocks:[block('text','','','網站準備中','Opening soon','歡迎回來！請使用會員登入。','Sign in above to access your account.')]});notice('')}catch(err){role='guest';showSite({theme:starter().theme,blocks:[]});notice('Could not load the website. Check your connection and the Supabase settings. '+err.message)}}
+async function loadSite(){try{role=getSession()?await rpc('role'):'guest';let live=getSession()||typeof guest19!=='function'?await rpc('site'):await guest19();showSite(live||{theme:starter().theme,blocks:[block('text','','','網站準備中','Opening soon','歡迎回來！請使用會員登入。','Sign in above to access your account.')]});notice('')}catch(err){role='guest';showSite({theme:starter().theme,blocks:[]});notice('Could not load the website. Check your connection and the Supabase settings. '+err.message)}}
 function button(text,fn,cls='quiet'){return '<button type=button class="'+cls+'" onclick="'+e(fn)+'">'+e(text)+'</button>'}
 function modal(title,content,submit,task){
 dlg.innerHTML='<div class=row><img width=70 height=70 alt="Academy" src="'+logo(liveDoc?.theme||{})+'"><h2>'+e(title)+'</h2>'+button('×','dlg.close()')+'</div><form>'+content+'<p role=alert id=error></p>'+(submit?'<button class=dark type=submit>'+e(submit)+'</button>':'')+'</form>'
@@ -308,6 +325,7 @@ function audit(d,draft=false){
  for(let item of [p,...p.blocks]){
  if(item.start&&item.end&&Date.parse(item.start)>=Date.parse(item.end))errors.push(label+' · end must follow start')
  if(item===p)continue
+ if(!draft&&item.gallery19==='Yes'&&item.audience!=='hidden'&&(!pic(item.image)||!item.alt))errors.push(label+' · Gallery photos require an image and a description.')
  if(item.kind==='product'){
  if(item.email&&!validEmail(item)&&orderURL(item))warnings.push(label+' · check the optional sales email')
  let issues=action=>((draft||p.audience==='hidden'||item.audience==='hidden'||demo)?warnings:errors).push(label+' · '+item.en.title+' · '+action)
@@ -366,8 +384,23 @@ async function upload(el,s,key){
  let f=el.files[0],dest=obj(s);if(!f)return
  if(f.size>8000000||!['image/jpeg','image/webp','image/png'].includes(f.type))return alert('Choose PNG, JPEG or WebP under 8 MB.')
  if(!confirm('Do you have permission to publish this image? Staff history keeps previous versions.'))return
- try{let img=await createImageBitmap(f),canvas=document.createElement('canvas'),scale=Math.min(1,(key==='logo'?500:1220)/Math.max(img.width,img.height));canvas.width=img.width*scale;canvas.height=img.height*scale;canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);if(dest===obj(s))change(()=>dest[key]=canvas.toDataURL('image/webp',.86))}catch{alert('Cannot open this picture.')}}
-function media(s,k){let image=k==='logo'?logo(obj(s)):asset(pic(obj(s)[k]));return (image?'<img src="'+image+'" alt="Current '+k+'">':'')+'<label>Choose '+k+'<input type=file accept="image/png,image/jpeg,image/webp" onchange="upload(this,\''+s+'\',\''+k+'\')"></label>'+(obj(s)[k]?button(k==='logo'?'Restore original logo':'Remove image',"change(()=>obj('"+s+"')."+k+"='')"):'')}
+ try{
+ const img=await createImageBitmap(f)
+ if(img.width*img.height>36000000||!img.width||!img.height){img.close();throw Error()}
+ const quality=doc.theme.quality19,max=key==='logo'?720:quality==='Detail'?2560:quality==='Economy'?1024:1600
+ const encode=w=>{
+ const canvas=document.createElement('canvas');canvas.width=w;canvas.height=Math.max(1,Math.round(w*img.height/img.width))
+ const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,canvas.width,canvas.height)
+ const src=canvas.toDataURL('image/webp',quality==='Detail'?.91:quality==='Economy'?.73:.84)
+ if(!pic(src))throw Error()
+ return src
+ }
+ const w=Math.max(1,Math.floor(img.width*Math.min(1,max/Math.max(img.width,img.height)))),src=encode(w),sizes={}
+ if(key==='image')for(const width of [320,640,1024,1600])if(width<w*.9)sizes[width]=encode(width)
+ img.close()
+ if(dest===obj(s))change(()=>{dest[key]=src;if(key==='image'){dest.imageSizes19=sizes;dest.imageWidth19=w}})
+ }catch{alert('Use a smaller JPEG, PNG or WebP up to 36 megapixels.')}}
+function media(s,k){let image=k==='logo'?logo(obj(s)):asset(pic(obj(s)[k]));return (image?'<img src="'+image+'" alt="Current '+k+'">':'')+'<label>Choose '+k+'<input type=file accept="image/png,image/jpeg,image/webp" onchange="upload(this,\''+s+'\',\''+k+'\')"></label>'+(obj(s)[k]?button(k==='logo'?'Restore original logo':'Remove image',"change(()=>{const b=obj('"+s+"');b."+k+"='';delete b."+k+"Sizes19;delete b."+k+"Width19})"):'')}
 function design(s){return tools6(s)+field(s,'paper','Page background','color')+field(s,'ink','Text colour','color')+field(s,'accent','Buttons and information strip','color')+pick(s,'font','Heading type',['modern','classic','rounded',...fonts6])+field(s,'size','Heading size · 28–100','number')+field(s,'bodySize','Body size · 16–26','number')+field(s,'radius','Corner radius · 0–50','number')+field(s,'spacing','Section spacing · 12–110','number')+field(s,'width','Maximum width · 620–1560','number')+pick(s,'header','Navigation layout',['inline','stacked'])+field(s,'footer','Footer text')}
 function rows(pages){
  let list=pages?doc.pages:page().blocks,target=pages?'doc.pages':'page().blocks'
@@ -380,7 +413,8 @@ function panel(){
  if(tab==='Pages')return '<p class=hint>Select a page to edit its sections. Drag cards to change the menu order.</p>'+button('+ Add page','addPage()','')+(doc.pages.some(x=>x.slug==='shop')?'':button('+ Add shop','addShop()',''))+rows(true)
  if(tab==='Page settings')return field('page','zh','Chinese menu name')+field('page','en','English menu name')+pick('page','menu','Show in menu',['yes','no'])+(p.slug==='home'?'<p class=hint>Home is always accessible.</p>':field('page','slug','Address after #/ · lowercase, digits, hyphens')+dates('page'))+button('Edit sections',"switchTab('Sections')",'')+button('Duplicate page','addPage(true)')+(p.slug!=='home'?button('Delete page','deletePage()','bad quiet'):'')
  if(tab==='Sections')return (p.shop?'<p class=hint>Set the price and a sales email or order link for each item. '+(p.audience==='hidden'?'Shop is hidden. Open Page settings to change Audience before publishing.':'Shop audience · '+e(p.audience))+'</p>':'')+'<div class=actions>'+button('+ Add product','addProduct()','')+button('+ Add section','addSection()','')+button('Page settings',"switchTab('Page settings')")+'</div>'+rows(false)
- if(tab==='Edit section'&&b)return '<div class=actions>'+button('All sections',"switchTab('Sections')")+button('Duplicate','addSection(true)')+button('Remove',"if(confirm('Delete this section?'))change(()=>{page().blocks.splice(index,1);tab='Sections'})")+'</div>'+reuse6()+(b.kind==='product'?productFields():pick(s,'kind','Layout',['hero','text','strip','faq'])+dates(s)+field(s,'kicker','Hero eyebrow')+['zh','en'].map(k=>'<hr><strong>'+(k==='zh'?'繁體中文':'English')+'</strong>'+field(k,'title','Heading','area')+field(k,'body','Text · for strips use one line per item','area')+field(s,k==='zh'?'ctaZh':'ctaEn','Button label')).join('')+field(s,'url','Button link · #/trial or https://…')+'<small>Strip uses text only. FAQ shows the heading as a question.</small><hr>'+media(s,'image')+field(s,'alt','Image description')+pick(s,'side','Image position',['right','left'])+pick(s,'device','Display on',['Both','Desktop','Phone'])+field(s,'pad','Vertical padding · px','number')+field(s,'edge','Border · px','number')+field(s,'focus','Vertical crop · 0–100','number')+pick(s,'align','Text alignment',['left','center','right'])+field(s,'bg','Section background','color')+field(s,'ink','Section text','color')+button('Use page colours',"change(()=>{delete section().bg;delete section().ink})"))
+ if(tab==='Edit section'&&b)return '<div class=actions>'+button('All sections',"switchTab('Sections')")+button('Duplicate','addSection(true)')+button('Remove',"if(confirm('Delete this section?'))change(()=>{page().blocks.splice(index,1);tab='Sections'})")+'</div>'+reuse6()+(b.kind==='product'?productFields():pick(s,'kind','Layout',['hero','text','strip','faq'])+(b.kind==='text'?pick(s,'gallery19','Gallery photo',['No','Yes']):'')+dates(s)+field(s,'kicker','Hero eyebrow')+['zh','en'].map(k=>'<hr><strong>'+(k==='zh'?'繁體中文':'English')+'</strong>'+field(k,'title','Heading','area')+field(k,'body','Text · for strips use one line per item','area')+field(s,k==='zh'?'ctaZh':'ctaEn','Button label')).join('')+field(s,'url','Button link · #/trial or https://…')+'<small>Strip uses text only. FAQ shows the heading as a question.</small><hr>'+media(s,'image')+field(s,'alt','Image description')+pick(s,'side','Image position',['right','left'])+pick(s,'device','Display on',['Both','Desktop','Phone'])+field(s,'pad','Vertical padding · px','number')+field(s,'edge','Border · px','number')+field(s,'focus','Vertical crop · 0–100','number')+pick(s,'align','Text alignment',['left','center','right'])+field(s,'bg','Section background','color')+field(s,'ink','Section text','color')+button('Use page colours',"change(()=>{delete section().bg;delete section().ink})"))
+ if(tab==='Appearance')return appearance19()
  if(tab==='Brand')return '<p class=hint>These defaults apply across the site. A page can have its own design.</p>'+media('theme','logo')+field('theme','name','Academy name')+field('theme','nameEn','English name')+field('theme','brandSize','Logo size · 66–156','number')+design('theme')
  if(tab==='Page design')return Object.keys(p.style).length?button('Restore global design',"change(()=>page().style={})")+design('style'):'<p class=hint>This page follows the site design. Copy the current colours, fonts, layout and footer to edit them independently.</p>'+button('Customise this page',"change(()=>{let {logo,name,nameEn,brandSize,...other}=doc.theme;page().style={ink:'#191d19',spacing:44,size:66,bodySize:18,width:1190,...other}})",'')
  if(tab==='History')return '<p class=hint>Restore a snapshot of all pages, then publish when ready. The newest 25 saves appear here.</p>'+ (historyList.map(h=>'<div class=card>'+button((h.live?'Publication ':'Draft ')+h.id,'restore('+Number(h.id)+')')+'<br><small>'+e(new Date(h.created).toLocaleString())+'</small></div>').join('')||'No saved versions yet.')
@@ -399,7 +433,7 @@ function drawEditor(reset=true){
  pi=Math.min(Math.max(pi,0),doc.pages.length-1);index=Math.max(0,Math.min(index,page().blocks.length-1));page().style??={}
  if(tab==='Edit section'&&!section())tab='Sections'
  document.body.classList.add('admin');$('#staff').innerHTML=toolbar()
- let menu=['Templates','Pictures','Pages','Sections','Page design','Brand','History','Checks']
+ let menu=['Appearance','Templates','Pictures','Pages','Sections','Page design','Brand','History','Checks']
  let tabs=button('Shop','openShop()',page().shop?'on':'quiet')+menu.map(k=>button(k,"switchTab('"+k+"')",tab===k?'on':'quiet')).join('')
  let controls=(list,val,key)=>list.map(k=>button(k,key+"='"+k+"';drawEditor(false)",val===k?'on':'quiet')).join('')
  main.innerHTML='<div class=studio><div class=rail><div class=tabs>'+tabs+'</div><hr><div class=row>'+button('Undo','revert(true)')+button('Redo','revert(false)')+'</div><label>Current page<select onchange="selectPage(Number(this.value),tab===\'Edit section\'?\'Sections\':tab)">'+doc.pages.map((x,i)=>'<option value="'+i+'" '+(i===pi?'selected':'')+'>'+e(x.en)+'</option>').join('')+'</select></label><h2>'+e(tab)+'</h2>'+panel()+'</div><div class=canvas><div class=row><div class=actions>'+controls(['Desktop','Tablet','Phone'],device,'device')+'</div><div class=actions>'+controls(['Draft','Visitor','Member'],view,'view')+button(lang==='zh'?'English':'繁體中文','language()','')+'</div></div><small>'+(view==='Draft'?'Draft shows all sections, including hidden content.':'Simulated audience at the current time.')+' Use View website for live navigation.</small><iframe sandbox="" title="Page preview"></iframe></div></div>'
