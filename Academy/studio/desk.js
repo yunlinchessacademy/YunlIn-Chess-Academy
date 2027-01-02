@@ -29,6 +29,7 @@ function audience(s,d,channel,ids){
  let list=[],seen=new Set()
  for(const c of s.children){
  if(channel==="line"&&require("./access18").resolve(d.access18,c.id,c.group).line!=="on")continue
+ if(d.apps[c.uid]?.receipt?.accepted&&!d.apps[c.uid].receipt.accepted.includes(channel))continue
  if(!d.apps[c.uid]?.profile?.notices||!ids.includes(c.id)||!allowed(c,channel)||d.apps[c.uid]?.state!=='approved'||d.apps[c.uid].email!==c.email.toLowerCase())continue
  const key=channel==='email'?c.email:c.meta.lineId
  if(!seen.has(key)){seen.add(key);list.push({sid:c.id,uid:c.uid,dest:key})}
@@ -111,7 +112,7 @@ async function handle(token,q){
  const s=await db(token,'get')
  require12(s.admin)
  const waiting=(x.verified||[]).filter(w=>!w.id||d.apps[w.id]?.email!==w.email?.toLowerCase()).map(w=>({...w,submitted:(x.intakeRows||[]).some(u=>u.id===w.id)}))
- return {admin:true,manual13:!!env.ACADEMY_AUTH_SECRET&&env.MANUAL_CONFIRM==='YES',staff:x.staff||[],form:current(d),versions:d.versions||{},notes:d.notes||{},send:env.DESK_SEND==='YES',apps:d.apps,rev:x.rev,waiting,log:d.log,templates:d.templates,queue:d.queue.map(publicJob),settings:d.settings||{},receipts:d.receipts||{},production:env.VERCEL_ENV==='production',mailReady:!!(env.RESEND_API_KEY&&env.ACADEMY_FROM&&!env.ACADEMY_FROM.includes('resend.dev')),auto:env.SEND_REMINDERS==='YES',children:s.children.map(c=>({sid:c.id,name:c.name,group:c.group,line:!!d.apps[c.uid]?.profile?.notices&&!!allowed(c,'line'),email:!!d.apps[c.uid]?.profile?.notices&&!!allowed(c,'email'),due:c.summary?.due,left:c.summary?.left,uid:c.uid,active:c.active,mode:c.mode}))}
+ return {admin:true,draft20:d.draft20,manual13:!!env.ACADEMY_AUTH_SECRET&&env.MANUAL_CONFIRM==='YES',staff:x.staff||[],form:current(d),versions:d.versions||{},notes:d.notes||{},send:env.DESK_SEND==='YES',apps:d.apps,rev:x.rev,waiting,log:d.log,templates:d.templates,queue:d.queue.map(publicJob),settings:d.settings||{},receipts:d.receipts||{},production:env.VERCEL_ENV==='production',mailReady:!!(env.RESEND_API_KEY&&env.ACADEMY_FROM&&!env.ACADEMY_FROM.includes('resend.dev')),auto:env.SEND_REMINDERS==='YES',children:s.children.map(c=>({sid:c.id,name:c.name,group:c.group,line:!!d.apps[c.uid]?.profile?.notices&&!!allowed(c,'line'),email:!!d.apps[c.uid]?.profile?.notices&&!!allowed(c,'email'),due:c.summary?.due,left:c.summary?.left,uid:c.uid,active:c.active,mode:c.mode}))}
  }
  const app=a?.email===x.email?a:null
  let children=[]
@@ -136,10 +137,20 @@ async function handle(token,q){
  if(a?.state!=='more')await require('./office').registration(d,x.email,q.profile?.children?.length||1)
  const next=application(d,q.profile,clean,(a?.revision||0)+1,a?.state==='more')
  if(a?.receipt){d.receipts??={};(d.receipts[id]??=[]).push(a.receipt)}
+ if(a?.profile?.challenge20)next.profile.challenge20=a.profile.challenge20
  d.apps[id]={...next,email:x.email,verifiedAt:now}
  log(x,'Submitted application',id)
  batch=alertStaff(x,id)
  await save();await prompt(batch);return {ok:true}
+ }
+ if(q.op==='accept20'){
+ require12(!admin&&a&&a.email===x.email&&a.revision===q.revision&&current(d).renew20>(a.receipt?.version||0))
+ const accepted=require('./enrol').agreements(current(d),q)
+ if(a.receipt){d.receipts??={};(d.receipts[id]??=[]).push(a.receipt)}
+ a.receipt={accepted,version:q.version,at:now,display:q.display==='zh'?'zh':'en'}
+ a.profile??={};a.profile.ai=accepted.includes('ai');a.profile.photo=accepted.includes('photo')
+ a.profile.notices=!!a.profile.notices&&(accepted.includes('line')||accepted.includes('email'))
+ a.revision++;log(x,'Reviewed policies v'+q.version,id);await save();return {ok:true}
  }
  if(q.op==='consent'){
  require12(!admin&&a?.state==='approved'&&a.email===x.email&&a.revision===q.revision,'Refresh your dashboard')
@@ -184,7 +195,19 @@ async function handle(token,q){
   await store(token,current13)
   return {ok:true}
  }
+ if(q.op==='stats20'){
+ const rows=await require('./metrics20')({mode:'read'})
+ const verified=Object.values(d.apps||{}).filter(a=>a.verifiedAt&&a.profile?.challenge20).length
+ return {rows,verified}
+ }
+ if(q.op==='draft20'){
+ const temp={form:current(d)}
+ publish(temp,q)
+ d.draft20={...temp.form,version:current(d).version,request20:q.form.request20===true}
+ log(x,'Saved policy draft');await save();return {ok:true}
+ }
  if(q.op==='publish'){
+ delete d.draft20;
  publish(d,q);if(d.office14){if(!d.form.open)d.office14.mode='Closed';else if(d.office14.mode==='Closed')d.office14.mode='Open'};log(x,'Registration rules published · '+d.form.version);await save();return {ok:true}
  }
  if(q.op==='aiPermit'){
@@ -219,7 +242,7 @@ async function handle(token,q){
  require12(!x.accounts||x.accounts.some(u=>u.id===q.id&&u.email===b.email),'Email changed or unavailable. Review the verified account first.')
  require12(!b.legacy||!['more','rejected'].includes(q.state))
  if(q.state==='more')txt(q.note,300)
- if(q.state==='approved'&&!b.legacy)require12(receipt(d,b)?.form,'Request information first to collect all seven agreements.')
+ if(q.state==='approved'&&!b.legacy)require12(receipt(d,b)?.form,'Request information to collect the required agreements.')
  let active=false
  if(q.state==='approved'){
  const s=await db(token,'get')

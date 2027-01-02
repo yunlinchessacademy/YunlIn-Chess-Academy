@@ -1,6 +1,6 @@
 'use strict'
 const $=id=>document.getElementById(id),page=$('page'),tabs=$('tabs')
-let zh=localStorage.ycalang!=='en',state,tab='Applications',busy=false
+let zh=localStorage.ycalang!=='en',state,tab=location.hash==='#rules20'?'Rules':'Applications',busy=false
 const t=(en,cn)=>zh?cn:en
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const btn=(title,action,cls='')=>'<button type="button" data-act="'+e(action)+'" class="'+cls+'">'+e(title)+'</button>'
@@ -56,46 +56,67 @@ async function publicForm(){
  document.head.append(el)
  }
 }
+function checks20(form){
+ return form.rules.filter(r=>r.enabled!==false).map(r=>'<article class="rule"><label><input id="agree-'+r.id+'" type="checkbox"'+(r.required===false?'':' required')+'> '+e(t(r.en,r.zh))+(r.required===false?t(' · Optional',' · 選填'):' *')+'<span style="white-space:pre-line">'+e(t(r.english,r.chinese))+'</span></label></article>').join('')
+}
+function required20(form){return form.rules.filter(r=>r.enabled!==false&&r.required!==false)}
 function enrol(p){
  const form=state.form
  const head=state.register?'<section class="hero"><small>YUNLIN　/　'+t('FAMILY REGISTRATION','家庭註冊')+'</small><h1>'+t('Join the Academy','加入學院')+'</h1>'+t('Complete one form for your family. Verify your email, then wait for coach approval.','每個家庭只需填寫一份表格。驗證信箱後請等待教練審核。')+'</section>': '<section class="hero"><small>'+e(state.email)+'</small><h1>'+t('Complete your family application','填寫家庭申請表')+'</h1>'+e(state.app?.note)+'</section>'
  const login=state.register?'<label>'+t('Parent email','家長電子郵件')+'<input id="email" type=email autocomplete=email required maxlength=254></label><div class="grid"><label>'+t('Password · 12+ characters','密碼（至少 12 個字元）')+'<input id="password" type=password minlength=12 maxlength=128 required autocomplete=new-password></label><label>'+t('Confirm password','確認密碼')+'<input id="repeat" type=password required autocomplete=new-password></label></div><input id=website tabindex="-1" autocomplete="off" hidden>':''
- page.innerHTML=head+'<form id="apply"><section><h2>1 · '+t('Parent or guardian','家長或監護人')+'</h2>'+login+'<div class="grid">'+field(t('Full name','姓名'),'guardian',p.guardian)+field(t('Mobile number','手機號碼')+(form.phone===false?t(' · optional','（選填）'):''),'phone',p.phone,form.phone!==false,'tel',24)+field(t('Relationship to student','與學生的關係'),'relationship',p.relationship,true,'text',50)+sel('Language · 語言','language',[['en','English'],['zh','繁體中文']],p.language||(zh?'zh':'en'))+'</div></section><section><h2>2 · '+t('Students','學生資料')+'</h2><div id="kids">'+(p.children||[{}]).map(child).join('')+'</div>'+(form.siblings?'<div class="row">'+btn(t('+ Add sibling','新增兄弟姊妹'),'add')+btn(t('Remove last','移除最後一位'),'remove')+'</div>':'')+form.questions.map((u,i)=>field(t(u.en,u.zh)+(u.required?'':t(' · optional','（選填）')),'extra'+i,p.answers?.[i],u.required,'text',240)).join('')+'</section><section><h2>3 · '+t('Agreements','同意事項')+'</h2><p>'+t('Read and tick every box to submit. Contact the coach before submitting if you disagree.','請逐項閱讀並勾選全部七項才能送出。如有疑問或不同意，請先聯繫教練。')+'</p><small>'+t('Version ','版本 ')+form.version+' · <span id="progress">0 / 7</span></small>'+form.rules.map(r=>'<article class="rule"><label><input id="agree-'+r.id+'" type="checkbox" required> '+e(t(r.en,r.zh))+'<span>'+e(t(r.english,r.chinese))+'</span></label></article>').join('')+'<p>'+t('LINE requires separate linking in Family after approval.','LINE 需在核准後至家庭專區另行連結。')+'</p><div id="verification"></div><button type=submit class="gold">'+(state.register?t('Submit & verify email','送出並驗證電子郵件'):t('Submit for approval','送出審核'))+'</button></section></form>'
- $('apply').onchange=()=>{$('progress').textContent=form.rules.filter(r=>on('agree-'+r.id)).length+' / 7'}
+ page.innerHTML=head+'<form id="apply"><section><h2>1 · '+t('Parent or guardian','家長或監護人')+'</h2>'+login+'<div class="grid">'+field(t('Full name','姓名'),'guardian',p.guardian)+field(t('Mobile number','手機號碼')+(form.phone===false?t(' · optional','（選填）'):''),'phone',p.phone,form.phone!==false,'tel',24)+field(t('Relationship to student','與學生的關係'),'relationship',p.relationship,true,'text',50)+sel('Language · 語言','language',[['en','English'],['zh','繁體中文']],p.language||(zh?'zh':'en'))+'</div></section><section><h2>2 · '+t('Students','學生資料')+'</h2><div id="kids">'+(p.children||[{}]).map(child).join('')+'</div>'+(form.siblings?'<div class="row">'+btn(t('+ Add sibling','新增兄弟姊妹'),'add')+btn(t('Remove last','移除最後一位'),'remove')+'</div>':'')+form.questions.map((u,i)=>field(t(u.en,u.zh)+(u.required?'':t(' · optional','（選填）')),'extra'+i,p.answers?.[i],u.required,'text',240)).join('')+'</section><section><h2>3 · '+t('Agreements','同意事項')+'</h2><p>'+t('Read each item. Tick all required boxes marked *.','請閱讀每項條款並勾選所有標示 * 的必填項目。')+'</p><small>'+t('Version ','版本 ')+form.version+' · <span id="progress">0 / '+required20(form).length+'</span></small>'+checks20(form)+'<p>'+t('LINE requires separate linking in Family after approval.','LINE 需在核准後至家庭專區另行連結。')+'</p><div id="verification"></div><button type=submit class="gold">'+(state.register?t('Submit & verify email','送出並驗證電子郵件'):t('Submit for approval','送出審核'))+'</button></section></form>'
+ $('apply').onchange=()=>{$('progress').textContent=required20(form).filter(r=>on('agree-'+r.id)).length+' / '+required20(form).length}
  $('apply').onsubmit=ev=>{
  ev.preventDefault()
  const children=Array.from(document.querySelectorAll('.kid'),(_,i)=>({name:val('name'+i),level:val('level'+i),grade:val('grade'+i),existing:val('existing'+i)==='yes',english:val('english'+i),school:val('school'+i),goals:val('goals'+i)}))
- const profile={guardian:val('guardian'),phone:val('phone'),relationship:val('relationship'),language:val('language'),children,answers:form.questions.map((_,i)=>val('extra'+i)),version:form.version,display:zh?'zh':'en',accepted:Object.fromEntries(form.rules.map(r=>[r.id,on('agree-'+r.id)]))}
+ const profile={guardian:val('guardian'),phone:val('phone'),relationship:val('relationship'),language:val('language'),children,answers:form.questions.map((_,i)=>val('extra'+i)),version:form.version,display:zh?'zh':'en',accepted:Object.fromEntries(form.rules.filter(r=>r.enabled!==false).map(r=>[r.id,on('agree-'+r.id)]))}
  run(async()=>{
  if(!state.register){await api('apply',{profile});return load(t('Application received','已收到申請'))}
  const email=val('email').toLowerCase(),password=$('password').value
  if(password!==$('repeat').value)throw Error(t('Passwords do not match','兩次密碼不一致'))
  const captcha=state.key?window.turnstile?.getResponse():''
  if(state.key&&!captcha)throw Error(t('Complete verification first','請先完成驗證'))
+ try{const ref=JSON.parse(sessionStorage.puzzle20||'null');if(ref&&Date.now()-ref.at<1800000)profile.challenge20=ref.puzzle}catch{}
  const r=await fetch('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,profile,website:val('website'),captcha})}).finally(()=>{if(state.key)window.turnstile.reset()})
  const body=await r.json();if(!r.ok)throw Error(body.error)
  const signup=await auth('signup',{email,password,data:{academy_ticket:body.ticket}})
  if(signup?.access_token){await auth('logout?scope=local',null,signup.access_token).catch(()=>{});throw Error(t('Ask the coach to check email confirmation settings.','請教練檢查驗證信箱設定。'))}
+ try{const ref=JSON.parse(sessionStorage.puzzle20||'null');if(ref&&Date.now()-ref.at<1800000){sessionStorage.removeItem('puzzle20');fetch('/api/front19',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...ref,event:'signup'}),keepalive:true,credentials:'omit'}).catch(()=>{})}}catch{}
  page.innerHTML='<section class="hero"><h1>'+t('Check your email','請查看電子郵件')+'</h1>'+t('For a new account, open the verification link. The coach will review your application after verification. Already registered? Sign in to continue.','新帳戶請點選驗證連結。驗證後，教練將審核申請。已註冊者請登入。')+'</section>'+link(t('Sign in or resend verification','登入或重寄驗證信'),'/#signin')
  note('')
  })
  }
 }
-function editor121(){
- const f=state.form
- page.innerHTML='<h1>Registration rules</h1><form id="rulesForm"><section><h2>Form version '+f.version+'</h2>'+tick('Accept new registrations','open',f.open)+tick('Require mobile number','requirePhone',f.phone!==false)+tick('Require school','requireSchool',f.school)+tick('Allow siblings on one form','siblings',f.siblings)+'<p>All seven boxes are required and start empty. Save both languages together. Published changes apply to future submissions. Previous receipts retain the wording accepted at that time.</p></section>'+f.rules.map((r,i)=>'<details><summary>'+(i+1)+' · '+e(r.en)+' / '+e(r.zh)+'</summary><div class="grid"><div>'+field('English heading','en'+i,r.en,true,'text',80)+area12('English rule','english'+i,r.english)+'</div><div>'+field('繁體中文標題','zh'+i,r.zh,true,'text',80)+area12('繁體中文條款','chinese'+i,r.chinese)+'</div></div></details>').join('')+'<section><h2>Additional questions</h2><p>Add up to eight short questions. Leave both headings blank to remove a question. Their order here is the order on the form.</p>'+Array.from({length:8},(_,i)=>'<article><div class="grid">'+field('Question '+(i+1),'qe'+i,f.questions[i]?.en,false,'text',120)+field('繁體中文','qz'+i,f.questions[i]?.zh,false,'text',120)+'</div>'+tick('Required','qr'+i,f.questions[i]?.required)+'</article>').join('')+'<button class="gold" type="submit">Publish registration form</button></section></form>'
+const subjects20=['Custom|自訂','Classroom behaviour|課堂行為','Chess etiquette|棋禮','Touch-move rule|摸子走子','Attendance and absence|出席與請假','Late arrivals|遲到','Payment and renewal|繳費及續費','Cancellation and refunds|取消及退款','Membership expiration|會員到期','Tournament regulations|比賽規程','Student safety|學生安全','Terms and conditions|使用條款','Cookie policy|Cookie 政策','Data collection and retention|資料蒐集與保存','Account security|帳戶安全','Membership access|會員權限','Acceptable use|使用規範','Intellectual property|智慧財產權','Video permission|錄影授權','Student progress tracking|學習進度追蹤']
+function editor121(f=state.form){
+ page.innerHTML='<h1>Rules &amp; Policies</h1><form id="rulesForm"><section><h2>Form version '+f.version+'</h2>'+tick('Accept new registrations','open',f.open)+tick('Require mobile number','requirePhone',f.phone!==false)+tick('Require school','requireSchool',f.school)+tick('Allow siblings on one form','siblings',f.siblings)+'<p>Keep the seven core entries. You can disable each, change its wording or make it optional. Earlier receipts keep their version. Review both languages before publishing.</p></section>'+f.rules.map((r,i)=>'<details><summary>'+(i+1)+' · '+e(r.en)+' / '+e(r.zh)+'</summary>'+tick('Enabled','enabled'+i,r.enabled!==false)+tick('Required','required'+i,r.required!==false)+'<button type="button" data-shift="-1" data-i="'+i+'">↑</button><button type="button" data-shift="1" data-i="'+i+'">↓</button>'+(r.id.startsWith('extra')?'<button type="button" data-shift="0" data-i="'+i+'">Remove</button>':'')+'<div class="grid"><div>'+field('English heading','en'+i,r.en,true,'text',80)+area12('English rule','english'+i,r.english)+'</div><div>'+field('繁體中文標題','zh'+i,r.zh,true,'text',80)+area12('繁體中文條款','chinese'+i,r.chinese)+'</div></div></details>').join('')+'<section>'+sel('New topic','subject20',subjects20.map((x,i)=>[String(i),x.replace('|',' / ')]),'0')+'<button type="button" id="newRule">+ Add policy</button></section><section><h2>Additional questions</h2><p>Add up to eight short questions. Leave both headings blank to remove a question. Their order here is the order on the form.</p>'+Array.from({length:8},(_,i)=>'<article><div class="grid">'+field('Question '+(i+1),'qe'+i,f.questions[i]?.en,false,'text',120)+field('繁體中文','qz'+i,f.questions[i]?.zh,false,'text',120)+'</div>'+tick('Required','qr'+i,f.questions[i]?.required)+'</article>').join('')+''+tick('Request a new review on family dashboards','review20',f.request20)+'<p>Restoring replaces these editor fields only. Publish to apply.</p><button type="button" id="preview20">Preview</button><button type="button" id="draft20">Save draft</button>'+(state.draft20?'<button type="button" id="resume20">Load draft</button>':'')+Object.keys(state.versions||{}).map(v=>'<button type="button" data-old="'+Number(v)+'">Restore v'+Number(v)+'</button>').join('')+'<div id="reviewBox"></div><button class="gold" type="submit">Publish registration form</button></section></form>'
  $('rulesForm').addEventListener('invalid',ev=>{const d=ev.target.closest('details');if(d)d.open=true},true)
- $('rulesForm').onsubmit=ev=>{
+ const read=()=>({request20:on('review20'),version:f.version,open:on('open'),phone:on('requirePhone'),school:on('requireSchool'),siblings:on('siblings'),questions:Array.from({length:8},(_,i)=>({en:val('qe'+i),zh:val('qz'+i),required:on('qr'+i)})).filter(u=>u.en||u.zh),rules:f.rules.map((r,i)=>({id:r.id,enabled:on('enabled'+i),required:on('required'+i),en:val('en'+i),zh:val('zh'+i),english:val('english'+i),chinese:val('chinese'+i)}))})
+ const frm=$('rulesForm')
+ frm.onclick=ev=>{
+ const b=ev.target.dataset
+ if(b.old){editor121({...structuredClone(state.versions[b.old]),version:state.form.version});return}
+ if(b.shift!==undefined){
+ const out=read(),i=+b.i,j=i+Number(b.shift)
+ if(!Number(b.shift))out.rules.splice(i,1)
+ else if(j>=0&&j<out.rules.length)[out.rules[i],out.rules[j]]=[out.rules[j],out.rules[i]]
+ editor121(out)
+ }}
+ $('newRule').onclick=()=>{let out=read();if(out.rules.length>=36)return note('Maximum 36 items');const [en,zh]=subjects20[+$('subject20').value].split('|');out.rules.push({id:'extra'+Date.now(),en,zh,english:'',chinese:'',required:false});editor121(out);$('en'+(out.rules.length-1)).closest('details').open=true;$('en'+(out.rules.length-1)).focus()}
+ $('preview20').onclick=()=>{$('reviewBox').innerHTML=read().rules.filter(r=>r.enabled).map(r=>'<article><b>'+e(r.en)+' / '+e(r.zh)+(r.required?' *':'')+'</b><p>'+e(r.english)+'</p><p>'+e(r.chinese)+'</p></article>').join('');$('reviewBox').scrollIntoView()}
+ if(state.draft20)$('resume20').onclick=()=>editor121(structuredClone(state.draft20))
+ $('draft20').onclick=()=>{if(frm.reportValidity())run(async()=>{await api('draft20',{form:read()});await load('Saved. Choose Load draft to continue.')})}
+ frm.onsubmit=ev=>{
  ev.preventDefault()
- const form={version:f.version,open:on('open'),phone:on('requirePhone'),school:on('requireSchool'),siblings:on('siblings'),questions:Array.from({length:8},(_,i)=>({en:val('qe'+i),zh:val('qz'+i),required:on('qr'+i)})).filter(u=>u.en||u.zh),rules:f.rules.map((r,i)=>({id:r.id,en:val('en'+i),zh:val('zh'+i),english:val('english'+i),chinese:val('chinese'+i)}))}
+ const form=read()
  if(confirm('Publish both languages now? Open forms will need a refresh.'))run(async()=>{await api('publish',{form});await load('Published version '+(form.version+1))})
  }
 }
 function proof(r,p){
- if(!r)return '<p>No seven-rule receipt on file.</p>'
+ if(!r)return '<p>No agreement receipt on file.</p>'
  const f=r.form||(state.form?.version===r.version?state.form:state.versions?.[r.version])
  if(!f)return ''
- return '<details><summary>'+t('Accepted agreements','已同意條款')+' · v'+r.version+' · '+e(r.display)+' · '+e(time(r.at))+'</summary>'+f.rules.map(u=>'<article><b>✓ '+e(r.display==='zh'?u.zh:u.en)+'</b><p>'+e(r.display==='zh'?u.chinese:u.english)+'</p></article>').join('')+f.questions.map((u,i)=>'<p>'+e(u.en)+' · '+e(p?.answers?.[i])+'</p>').join('')+'</details>'
+ return '<details><summary>'+t('Accepted agreements','已同意條款')+' · v'+r.version+' · '+e(r.display)+' · '+e(time(r.at))+'</summary>'+f.rules.filter(u=>u.enabled!==false).map(u=>'<article><b>'+(r.accepted?.includes(u.id)?'✓ ':'– ')+e(r.display==='zh'?u.zh:u.en)+'</b><p>'+e(r.display==='zh'?u.chinese:u.english)+'</p></article>').join('')+f.questions.map((u,i)=>'<p>'+e(u.en)+' · '+e(p?.answers?.[i])+'</p>').join('')+'</details>'
 }
 
 function tile18(a,k,html,title){
@@ -171,12 +192,13 @@ function member(){
  if(a.note)html+='<section>'+e(a.note)+'</section>'
  if(location.hash==='#access')html+='<section>'+t('If your account is active, ask your coach about the release date or restrictions for this activity.','若帳戶有效，請詢問教練活動開放時間及權限。')+'</section>'
  }else html+='<section>'+t('You are signed in. Your coach can review your registration. Check back here for updates.','已登入。教練可審核您的申請，請回此頁查看結果。')+'</section>'
+ if(state.form?.renew20>(a.receipt?.version||0))html='<section><h2>'+t('Please review updated policies','請確認更新條款')+' · v'+state.form.version+'</h2>'+checks20(state.form)+btn(t('Record choices','儲存選擇'),'accept20')+'</section>'+html
  page.innerHTML=html
 }
 const apps=()=>Object.entries(state.apps).sort((a,b)=>b[1].at.localeCompare(a[1].at))
 function admin(){
  const pending=apps().filter(([,a])=>a.state==='pending').length
- tabs.innerHTML=link('← Manage academy','/coach.html')+link('Academy Access','/access18.html')+['Applications','Rules','Messages','History','Settings'].map(k=>btn(k+(k==='Applications'?' · '+pending:''),'tab:'+k,k===tab?'on':'')).join('')+link('Family access','/coach.html#14')+link('Reminders','/family.html#options')+link('Registration & forms','/coach.html#22')
+ tabs.innerHTML=link('← Manage academy','/coach.html')+link('Academy Access','/access18.html')+['Applications','Rules','Messages','History','Settings'].map(k=>btn((k==='Rules'?'Rules & Policies':k)+(k==='Applications'?' · '+pending:''),'tab:'+k,k===tab?'on':'')).join('')+link('Family access','/coach.html#14')+link('Reminders','/family.html#options')+link('Registration & forms','/coach.html#22')
  if(tab==='Applications'){
  page.innerHTML='<h1>Users &amp; registrations</h1><section class="row">'+btn('Review · '+pending,'filter13:pending')+btn('Unverified · '+state.waiting.filter(w=>!w.confirmed).length,'filter13:unverified')+btn('Incomplete · '+state.waiting.filter(w=>w.confirmed).length,'filter13:incomplete')+btn('Failed messages · '+state.queue.filter(j=>j.state==='failed').length,'tab:History')+link('Manage memberships','/coach.html#1')+link('Authenticator','/#security6')+'</section><div class="grid">'+field('Find a family','filter','',false,'search')+sel('Status','status',[['','All'],...Object.keys(labels).map(k=>[k,labels[k][0]]),['new','New · last 7 days'],['unverified','Awaiting email'],['incomplete','Verified · incomplete'],['unlinked','Unlinked'],['active','Active'],['payment','Balance due'],['soon','Expiring · 1–2 classes'],['expired','No credits']])+'</div><div id="waiting"></div><div id="rows"></div>'
  $('filter').oninput=$('status').onchange=rows;rows()
@@ -219,6 +241,7 @@ document.addEventListener('click',ev=>{
  if(k==='reload')return load()
  if(k==='add'){let n=$('kids').childElementCount;if(n>=6)return note(t('Maximum six children','最多六位學生'));if(n<6)$('kids').insertAdjacentHTML('beforeend',child({},n));return}
  if(k==='remove'){if($('kids').childElementCount>1)$('kids').lastElementChild.remove();return}
+ if(k==='accept20'){await api(k,{revision:state.app.revision,version:state.form.version,display:zh?'zh':'en',accepted:Object.fromEntries(state.form.rules.filter(r=>r.enabled!==false).map(r=>[r.id,on('agree-'+r.id)]))});return load(t('Saved','已儲存'))}
  if(k==='consent'){await api('consent',{revision:state.app.revision,ai:on('ai'),notices:on('notices')});return load(t('Saved','已儲存'))}
  if(!state.admin)return
  if(k==='filter13'){$('status').value=id;$('filter').value='';return rows()}
@@ -268,4 +291,12 @@ document.addEventListener('click',ev=>{
  await load('Updated. Review the current status below.')
  })
 })
-run(()=>registration?publicForm():load())
+async function terms20(){
+ $('out').hidden=true
+ const r=await fetch('/api/register')
+ if(!r.ok)throw Error('Policies unavailable. Please contact the Academy.')
+ const {form}=await r.json()
+ tabs.innerHTML=link(t('Home','首頁'),'/')+link(t('Contact','聯絡我們'),'/contact.html')
+ page.innerHTML='<h1>'+t('Rules & Policies','規則與條款')+' · v'+form.version+'</h1>'+form.rules.filter(u=>u.enabled!==false).map(u=>'<section><h2>'+e(t(u.en,u.zh))+'</h2><p style="white-space:pre-line">'+e(t(u.english,u.chinese))+'</p></section>').join('')
+}
+run(()=>location.hash==='#terms20'?terms20():registration?publicForm():load())

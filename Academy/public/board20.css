@@ -1,0 +1,25 @@
+:host{display:block;font:16px/1.5 system-ui,sans-serif;color:#fff}
+*{box-sizing:border-box}
+.wrap{background:#103e33;padding:clamp(18px,4vw,54px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);align-items:center;gap:clamp(20px,4vw,60px);max-width:1190px;margin:32px auto;border-radius:22px;text-align:left}
+small{color:#ffda72;letter-spacing:.1em;font-size:12px;font-weight:bold}
+h2{font:600 clamp(29px,3.4vw,48px)/1.06 Georgia,serif;letter-spacing:-.025em;margin:.45em 0}
+p{margin:12px 0}button,select,a,input,textarea{font:inherit;color:inherit;border-radius:10px;border:1px solid #ffffff52;background:transparent;padding:9px 13px;margin:3px;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,a:hover{background:#ffffff18}button:focus-visible,a:focus-visible{outline:3px solid #ffc63c;outline-offset:2px}
+select,option,.gold,.gold:hover{background:#ffcf48;color:#102f26;font-weight:bold}
+.board{width:100%;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border-radius:9px;overflow:hidden;box-shadow:0 9px 25px #001c1740;line-height:1}
+.board button{margin:0;border:none;border-radius:0;position:relative;background:#fff3d2;color:#185042;padding:0;width:100%;height:auto;touch-action:manipulation}
+.board button:before{content:"";display:block;padding-top:100%}
+.board .dark{background:#53826e;color:#fff}
+.board svg{position:absolute;inset:6%;width:88%;height:88%;pointer-events:none}
+.board i{position:absolute;left:3%;top:3%;font:600 clamp(8px,.9vw,12px)/1 system-ui}
+.board b{position:absolute;right:4%;bottom:4%;font:600 clamp(8px,.9vw,12px)/1 system-ui}
+.board .selected,.board .last{background:#ddc354;color:#12251f}
+.board .legal:after{content:"";position:absolute;inset:34%;border-radius:100%;background:#193f3277}
+.board .take:after{inset:2%;background:transparent;border:4px solid #bb802d}
+.board button:focus-visible{outline:3px solid #ffb000;outline-offset:-3px;z-index:1}
+.status{color:#ffe59d;min-height:2.8em;font-weight:600}
+@media(max-width:750px){.wrap{grid-template-columns:1fr;gap:14px;padding:18px;margin:18px auto}h2{font-size:30px}button,select,a{font-size:14px;padding:8px}.status{min-height:0}}
+.tools{background:#123c31;color:white;padding:12px;border-radius:12px;font-size:14px}
+.tools input,.tools textarea,.tools select{max-width:100%;width:100%;padding:7px;margin:4px 0}
+.tools button{padding:6px;margin:2px}.tools .board button{padding:0;margin:0}
+.tools .board i,.tools .board b{font-size:8px}

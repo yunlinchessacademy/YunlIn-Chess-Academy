@@ -49,6 +49,22 @@ async function snapshot(){
 }
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store')
+ if(req.method==='POST'&&req.body?.event){
+ if(!process.env.CHALLENGE_STATS_KEY)return res.status(204).end()
+ if(require('../studio/limit19')(req,res,'puzzle20',60))return
+ const {event,puzzle,level,seconds}=req.body||{}
+ if(!req.headers['content-type']?.startsWith('application/json')||!['attempt','solve','click','signup'].includes(event)||typeof puzzle!=='string'||!/^([1-9]\d{0,2}|C\d{13})$/.test(puzzle)||!Number.isInteger(level)||level<0||level>5)return res.status(400).end()
+ try{
+ const {data}=await snapshot(),h=data.theme
+ if(h.metrics20!=='On'||h.demo19==='Hide'||h.load19==='Light'||h.service19==='Maintenance'||h['level20'+level]==='No')return res.status(204).end()
+ const item=h.items20?.[puzzle]
+ if(item?.hidden||(puzzle.startsWith('C')?!item:Number(puzzle)>500))return res.status(400).end()
+ const expected=item?item.l:[100,200,300,400,475,500].findIndex(n=>n>=Number(puzzle))
+ if(level!==expected)return res.status(400).end()
+ await require('../studio/metrics20')({event,puzzle,level,seconds:Number.isInteger(seconds)?Math.min(3600,Math.max(seconds,0)):0})
+ return res.status(204).end()
+ }catch{return res.status(503).end()}
+ }
  if(req.method!=='GET')return res.status(405).end()
  const key=req.query?.image
  if(key!==undefined&&(typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key)))return res.status(400).end()

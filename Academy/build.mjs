@@ -39,7 +39,11 @@ console.log('16 · course release checks complete')
 import {createHash} from 'node:crypto'
 fs.mkdirSync('dist/static17',{recursive:true})
 const map19={}
-for(const name of ['logo.webp','play.webp','crest19.svg','slow191.svg','quick191.svg','calm191.svg',...[320,640,1024,1402].flatMap(n=>['scene'+n+'.webp','scene'+n+'.avif'])]){
+const src20=n=>fs.readFileSync('public/'+n,'utf8')
+fs.writeFileSync('dist/board20.js',';(()=>{\n'+src20('rules.js')+'\n'+src20('pieces10.js')+'\nconst bank='+src20('puzzles20.json')+',css20='+JSON.stringify(src20('board20.css'))+';\n'+src20('game20.js')+'\n})();')
+execFileSync(process.execPath,['tests/challenge20.cjs'],{stdio:'inherit',env:{}})
+
+for(const name of ['board20.js','logo.webp','play.webp','crest19.svg','slow191.svg','quick191.svg','calm191.svg',...[320,640,1024,1402].flatMap(n=>['scene'+n+'.webp','scene'+n+'.avif'])]){
  const bytes=fs.readFileSync('dist/'+name)
  const url='/static17/'+createHash('sha256').update(bytes).digest('hex').slice(0,20)+'-'+name
  fs.writeFileSync('dist'+url,bytes);map19[name]=url
@@ -61,4 +65,4 @@ console.log('17 · My Academy and versioned public assets ready')
 execFileSync(process.execPath,['tests/access18.cjs'],{stdio:'inherit',env:{}})
 execFileSync(process.execPath,['tests/performance19.cjs'],{stdio:'inherit',env:{}})
 execFileSync(process.execPath,['tests/design19.cjs'],{stdio:'inherit',env:{}})
-console.log('19 · Academy release checks complete')
+console.log('20 · Academy release checks complete')

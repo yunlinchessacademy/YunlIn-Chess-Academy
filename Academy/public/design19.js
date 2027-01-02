@@ -108,22 +108,6 @@ function expand19(){
  for(const [id,kind,z,a,v,b] of list)if(!home.blocks.some(x=>x.id===id))home.blocks.push({...block(kind,'','',z,a,v,b),id,...(id==='schools19'?{url:'https://yunlin-chess-academy.vercel.app/contact.html#school',ctaEn:'Enquire about a visit',ctaZh:'洽詢到校活動'}:{})})
  })
 }
-function sample19(site){
- const box=document.createElement('section')
- box.className='mini19'
- box.innerHTML='<div><small>'+t('小挑戰','ONE MOVE CHALLENGE')+'</small><h2>'+t('白馬能吃掉哪一個兵？','Which pawn can the knight capture?')+'</h2><p role="status">'+t('點選黑兵。馬走日字。','Tap a black pawn. A knight moves two squares, then one to the side.')+'</p></div><div class="board19"></div>'
- const board=box.lastChild
- for(let i=0;i<25;i++){
- const n=['b5','d5','a3','c2','b1'],pos='abcde'[i%5]+(5-Math.floor(i/5)),pawn=n.includes(pos)&&pos!=='c2'
- const square=document.createElement(pawn?'button':'span')
- if(pawn){
- square.textContent='♟';square.setAttribute('aria-label',t('黑兵 ','Pawn ')+pos)
- square.onclick=()=>{const yes=pos==='a3';box.querySelector('p').textContent=yes?t('答對了！從 c2 到 a3。','Correct! From c2, move two left and one up to a3.'):t('再試一次。先走兩格再轉彎。','Try again. Count two squares first, then turn.');square.className=yes?'right19':'wrong19'}
- }else if(pos==='c2'){square.textContent='♞';square.className='knight19';square.setAttribute('aria-label',t('白馬 c2','White knight c2'))}
- board.append(square)
- }
- site.querySelector('.grid6').append(box)
-}
 function present19(h){
  const root=main.querySelector('.website')
  if(!root)return
@@ -132,7 +116,7 @@ function present19(h){
  root.querySelector('.grid6').textContent=t('網站更新中，請稍後再來。','We are updating the homepage. Please visit again soon.')
  return
  }
- if(!light&&current()==='home'&&h.demo19!=='Hide')sample19(root)
+ mount20(root,h,light)
  if(h.intro19!=='Off'&&!light&&typeof HTMLDialogElement!=='undefined'){
  const b=document.createElement('button');b.className='quiet';b.textContent=t('重播歡迎動畫','Replay welcome');b.onclick=()=>greeting19(h,true);root.querySelector('footer').append(b)
  }

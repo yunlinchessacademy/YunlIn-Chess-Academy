@@ -184,7 +184,7 @@ function site(d,slug='home',asMember=role!=='guest'){
  const width191=({Narrow:'narrow',Wide:'wide'})[h.copy191]||'balanced'
  return '<div class="unit6 '+(b.kind==='hero'?'lead6 ':'')+(['Desktop','Phone'].includes(b.device)?b.device:'')+'" style="--pad6:'+num(b.pad,0,120,num(h.spacing,12,110,42))+'px;--edge6:'+num(b.edge,0,10,0)+'px;'+style+'"><section id="'+e(b.id)+'" class="'+(b.kind==='hero'?'hero':image?'feature':'text')+(!image?' full':'')+(left?' reverse':'')+(primary?' split191 '+size191+' '+space191+' '+width191:'')+'"><div>'+txt+'</div>'+(image?picture19(image,'<img decoding="async" '+(i===0?'fetchpriority="high"':'loading="lazy"')+variants19(b)+' style="object-position:center '+num(b.focus,0,100,50)+'%" src="'+asset(image)+'" alt="'+e(b.alt||'')+'">'):'')+'</section></div>'
  }).join(''):'<section class=text>'+t('此頁面目前無法瀏覽。','This page is unavailable.')+'</section>'
- return (typeof low19==='function'&&low19(h)?'':type6(h))+'<div class="website '+(h.skin19==='Original'?'':'academy19 ')+(h.sticky==='Yes'?'stick6':'')+'" style="'+e(theme(h))+'">'+header+(demo&&p?.shop?'<div class=sample>'+t('展示商品與參考價，無法下單。','Demo shop · Example products and prices only. No orders are placed.')+'</div>':'')+ '<div class="grid6 g'+Math.max(0,layouts6.indexOf(h.layout))+'">'+content+'</div><footer class=row><span>'+e(h.footer)+'</span><button class=quiet onclick="account()">'+t('會員中心','Member area')+'</button></footer></div>'
+ return (typeof low19==='function'&&low19(h)?'':type6(h))+'<div class="website '+(h.skin19==='Original'?'':'academy19 ')+(h.sticky==='Yes'?'stick6':'')+'" style="'+e(theme(h))+'">'+header+(demo&&p?.shop?'<div class=sample>'+t('展示商品與參考價，無法下單。','Demo shop · Example products and prices only. No orders are placed.')+'</div>':'')+ '<div class="grid6 g'+Math.max(0,layouts6.indexOf(h.layout))+'">'+content+'</div><footer class=row><a href="/desk.html#terms20">'+t('規則與條款','Rules &amp; Policies')+'</a><span>'+e(h.footer)+'</span><button class=quiet onclick="account()">'+t('會員中心','Member area')+'</button></footer></div>'
 }
 let liveDoc
 let flags17,flagsUntil17=0
@@ -412,6 +412,7 @@ function rows(pages){
  return list.map((x,i)=>'<div class="card '+(i===(pages?pi:index)?'chosen':'')+'" draggable=true ondragstart="event.dataTransfer.setData(\'text/plain\','+i+')" ondragover="event.preventDefault()" ondrop="event.preventDefault();move('+target+',Number(event.dataTransfer.getData(\'text/plain\')),'+i+')">'+button((i+1)+'   '+(pages?x.en:x.en.title||x.kind).slice(0,36),pages?'selectPage('+i+')':"index="+i+";switchTab('Edit section')",'wide quiet')+'<p class=sub>'+e(pages?'#/'+x.slug:x.kind)+' · '+e(x.audience)+'</p><div class=actions>'+(pages?button('Settings',"selectPage("+i+",'Page settings')"):'')+(i?button('Up','move('+target+','+i+','+(i-1)+')'):'')+(i<list.length-1?button('Down','move('+target+','+i+','+(i+1)+')'):'')+'</div></div>').join('')
 }
 function panel(){
+ if(tab==='Chess Challenges')return control20()
  let p=page(),b=section(),s='block'
  if(tab==='Pictures')return media6()
  if(tab==='Templates')return library6()
@@ -438,7 +439,7 @@ function drawEditor(reset=true){
  pi=Math.min(Math.max(pi,0),doc.pages.length-1);index=Math.max(0,Math.min(index,page().blocks.length-1));if(!page().style)page().style={}
  if(tab==='Edit section'&&!section())tab='Sections'
  document.body.classList.add('admin');$('#staff').innerHTML=toolbar()
- let menu=['Appearance','Templates','Pictures','Pages','Sections','Page design','Brand','History','Checks']
+ let menu=['Appearance','Chess Challenges','Templates','Pictures','Pages','Sections','Page design','Brand','History','Checks']
  let tabs=button('Shop','openShop()',page().shop?'on':'quiet')+menu.map(k=>button(k,"switchTab('"+k+"')",tab===k?'on':'quiet')).join('')
  let controls=(list,val,key)=>list.map(k=>button(k,key+"='"+k+"';drawEditor(false)",val===k?'on':'quiet')).join('')
  main.innerHTML='<div class=studio><div class=rail><div class=tabs>'+tabs+'</div><hr><div class=row>'+button('Undo','revert(true)')+button('Redo','revert(false)')+'</div><label>Current page<select onchange="selectPage(Number(this.value),tab===\'Edit section\'?\'Sections\':tab)">'+doc.pages.map((x,i)=>'<option value="'+i+'" '+(i===pi?'selected':'')+'>'+e(x.en)+'</option>').join('')+'</select></label><h2>'+e(tab)+'</h2>'+panel()+'</div><div class=canvas><div class=row><div class=actions>'+controls(['Desktop','Tablet','Phone'],device,'device')+'</div><div class=actions>'+controls(['Draft','Visitor','Member'],view,'view')+button(lang==='zh'?'English':'繁體中文','language()','')+'</div></div><small>'+(view==='Draft'?'Draft shows all sections, including hidden content.':'Simulated audience at the current time.')+' Use View website for live navigation.</small><iframe sandbox="" title="Page preview"></iframe></div></div>'

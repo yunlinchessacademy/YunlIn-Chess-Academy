@@ -15,29 +15,40 @@ const current=d=>d.form||{version:1,open:true,siblings:true,phone:true,school:fa
 function publish(d,q){
  const prev=current(d),form=q.form
  insist(form?.version===prev.version,'This form has changed. Reload before editing.')
- insist(form.rules?.length===7&&Array.isArray(form.questions)&&form.questions.length<=8)
- const rules=defaults.map(({id},i)=>{
- const r=form.rules[i];insist(r?.id===id)
- return {id,en:text(r.en,80),zh:text(r.zh,80),english:text(r.english,1200),chinese:text(r.chinese,1200)}
+ insist(Array.isArray(form.rules)&&form.rules.length>=7&&form.rules.length<=36&&Array.isArray(form.questions)&&form.questions.length<=8)
+ const ids=form.rules.map(r=>r.id)
+ insist(defaults.every(r=>ids.includes(r.id))&&new Set(ids).size===ids.length)
+ const rules=form.rules.map(r=>{
+ const id=r.id
+ insist(typeof id==='string'&&(defaults.some(x=>x.id===id)||/^extra[0-9]{1,16}$/.test(id)))
+ return {id,en:text(r.en,80),zh:text(r.zh,80),english:text(r.english,1200),chinese:text(r.chinese,1200),required:r.required!==false,enabled:r.enabled!==false}
  })
  const questions=form.questions.map(v=>({en:text(v.en,120),zh:text(v.zh,120),required:v.required===true}))
  d.versions??={};d.versions[prev.version]=prev
- d.form={version:prev.version+1,open:form.open===true,siblings:form.siblings===true,phone:form.phone!==false,school:form.school===true,rules,questions}
+ d.form={renew20:form.request20===true?prev.version+1:prev.renew20||0,version:prev.version+1,open:form.open===true,siblings:form.siblings===true,phone:form.phone!==false,school:form.school===true,rules,questions}
+}
+function agreements(form,p){
+ insist(p?.version===form.version,'Refresh and review the current version.')
+ const active=form.rules.filter(r=>r.enabled!==false)
+ const accepted=active.filter(r=>Object.hasOwn(p.accepted||{},r.id)&&p.accepted[r.id]===true).map(r=>r.id)
+ insist(active.every(r=>r.required===false||accepted.includes(r.id)),'Tick the required agreements. 請勾選必填同意事項。')
+ return accepted
 }
 function application(d,p,clean,revision=1,correction=false){
  const form=current(d)
  insist(form.open||correction,'Registration is closed. 報名已暫停。')
  insist(p?.version===form.version,'The rules changed. Reload, review them and tick each box again. 規則已變更，請重新整理並確認。')
  insist(form.siblings||p.children?.length===1)
- insist(defaults.every(r=>Object.hasOwn(p.accepted||{},r.id)&&p.accepted[r.id]===true),'Tick all seven agreements. 請勾選全部七項。')
+ const accepted=agreements(form,p)
  insist(['en','zh'].includes(p.language)&&['en','zh'].includes(p.display))
- const profile=clean({...p,consent:true,ai:true,photo:true},form.phone===false)
+ const profile=clean({...p,consent:true,ai:accepted.includes('ai'),photo:accepted.includes('photo')},form.phone===false)
  if(form.phone!==false||profile.phone)insist(profile.phone.replace(/\D/g,'').length>=7)
  if(form.school)insist(profile.children.every(c=>c.school))
- profile.notices=true
+ if(process.env.CHALLENGE_STATS_KEY&&typeof p.challenge20==='string'&&/^([1-9]\d{0,2}|C\d{13})$/.test(p.challenge20))profile.challenge20=p.challenge20
+ profile.notices=accepted.includes('line')||accepted.includes('email')
  profile.answers=form.questions.map((r,i)=>r.required||p.answers?.[i]?text(p.answers?.[i],240):'')
  const at=new Date().toISOString()
- return {profile,state:'pending',at,revision,receipt:{version:form.version,display:p.display,at,accepted:defaults.map(r=>r.id)}}
+ return {profile,state:'pending',at,revision,receipt:{version:form.version,display:p.display,at,accepted}}
 }
 async function stage(req,load,clean){
  const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:apikey,STUDIO_KEY:secret_key}=process.env
@@ -67,4 +78,4 @@ async function stage(req,load,clean){
  insist(r.ok,'Unable to start registration. Refresh the form or try later. 請重新整理或稍後再試。')
  return {ticket:await r.json()}
 }
-module.exports={current,publish,application,stage}
+module.exports={agreements,current,publish,application,stage}
